@@ -11,7 +11,7 @@ fi
 set -o pipefail
 KDUMP_PATH="/var/crash"
 CORE_COLLECTOR=""
-DEFAULT_CORE_COLLECTOR="makedumpfile -c --message-level 1 -d 31"
+DEFAULT_CORE_COLLECTOR="makedumpfile -l --message-level 1 -d 31"
 DMESG_COLLECTOR="/sbin/vmcore-dmesg"
 DEFAULT_ACTION="reboot -f"
 DATEDIR=`date +%Y.%m.%d-%T`
@@ -287,6 +287,21 @@ read_kdump_conf()
     done < $conf_file
 }
 
+fence_kdump_notify()
+{
+    local nodes
+
+    if [ -f $FENCE_KDUMP_NODES ]; then
+        if [ -f $FENCE_KDUMP_CONFIG ]; then
+            . $FENCE_KDUMP_CONFIG
+        fi
+
+        read nodes < $FENCE_KDUMP_NODES
+        $FENCE_KDUMP_SEND $FENCE_KDUMP_OPTS $nodes &
+    fi
+}
+
+fence_kdump_notify
 read_kdump_conf
 
 if [ -z "$CORE_COLLECTOR" ];then
@@ -312,7 +327,7 @@ if [ $? -ne 0 ]; then
     echo "kdump: kdump_pre script exited with non-zero status!"
     do_final_action
 fi
-
+make_trace_mem "kdump saving vmcore" '1:shortmem' '2+:mem' '3+:slab'
 do_dump
 DUMP_RETVAL=$?
 

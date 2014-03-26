@@ -41,6 +41,59 @@ function remove_cmdline_param()
 	echo $cmdline
 }
 
+#
+# This function returns the "initial apicid" of the
+# boot cpu (cpu 0) if present.
+#
+function get_bootcpu_initial_apicid()
+{
+    awk '							\
+	BEGIN { CPU = "-1"; }					\
+	$1=="processor" && $2==":"	{ CPU = $NF; }		\
+	CPU=="0" && /initial apicid/	{ print $NF; }		\
+	'							\
+	/proc/cpuinfo
+}
+
+#
+# This function appends argument "$2=$3" to string ($1) if not already present.
+#
+function append_cmdline()
+{
+    local cmdline=$1
+    local newstr=${cmdline/$2/""}
+
+    # unchanged str implies argument wasn't there
+    if [ "$cmdline" == "$newstr" ]; then
+	cmdline="${cmdline} ${2}=${3}"
+    fi
+
+    echo $cmdline
+}
+
+# This function performs a series of edits on the command line
+function prepare_cmdline()
+{
+	local cmdline;
+	if [ -z "$KDUMP_COMMANDLINE" ]; then
+		cmdline=`cat /proc/cmdline`
+	else
+		cmdline=${KDUMP_COMMANDLINE}
+	fi
+	cmdline=`remove_cmdline_param "$cmdline" crashkernel hugepages hugepagesz`
+
+
+	cmdline="${cmdline} ${KDUMP_COMMANDLINE_APPEND}"
+
+	local id=`get_bootcpu_initial_apicid`
+	if [ ! -z ${id} ] ; then
+		cmdline=`append_cmdline "${cmdline}" disable_cpu_apicid ${id}`
+	fi
+
+	echo $cmdline
+}
+
+
 function save_core()
 {
 	coredir="/var/crash/`date +"%Y-%m-%d-%H:%M"`"
@@ -132,6 +185,25 @@ function check_config()
 	return 0
 }
 
+# check_fence_kdump <image timestamp>
+# return 0 if fence_kdump is configured and kdump initrd needs to be rebuilt
+function check_fence_kdump()
+{
+	local image_time=$1
+	local cib_time
+
+	is_fence_kdump || return 1
+
+	cib_time=`pcs cluster cib | xmllint --xpath 'string(/cib/@cib-last-written)' - | \
+		  xargs -0 date +%s --date`
+
+	if [ -z $cib_time -o $cib_time -le $image_time ]; then
+		return 1
+	fi
+
+	return 0
+}
+
 function check_rebuild()
 {
 	local extra_modules modified_files=""
@@ -167,12 +239,19 @@ function check_rebuild()
 		image_time=0
 	fi
 
+	#also rebuild when cluster conf is changed and fence kdump is enabled.
+	check_fence_kdump $image_time && modified_files="cluster-cib"
+
 	EXTRA_BINS=`grep ^kdump_post $KDUMP_CONFIG_FILE | cut -d\  -f2`
 	CHECK_FILES=`grep ^kdump_pre $KDUMP_CONFIG_FILE | cut -d\  -f2`
 	EXTRA_BINS="$EXTRA_BINS $CHECK_FILES"
 	CHECK_FILES=`grep ^extra_bins $KDUMP_CONFIG_FILE | cut -d\  -f2-`
 	EXTRA_BINS="$EXTRA_BINS $CHECK_FILES"
 	files="$KDUMP_CONFIG_FILE $kdump_kernel $EXTRA_BINS"
+
+	if [ -f $FENCE_KDUMP_CONFIG ]; then
+		files="$files $FENCE_KDUMP_CONFIG"
+	fi
 
 	check_exist "$files" && check_executable "$EXTRA_BINS"
 	[ $? -ne 0 ] && return 1
@@ -244,13 +323,7 @@ function load_kdump()
 		fi
 	fi
 
-	if [ -z "$KDUMP_COMMANDLINE" ]
-	then
-		KDUMP_COMMANDLINE=`cat /proc/cmdline`
-	fi
-	KDUMP_COMMANDLINE=`remove_cmdline_param "$KDUMP_COMMANDLINE" crashkernel hugepages hugepagesz`
-
-	KDUMP_COMMANDLINE="${KDUMP_COMMANDLINE} ${KDUMP_COMMANDLINE_APPEND}"
+	KDUMP_COMMANDLINE=`prepare_cmdline`
 
 	$KEXEC $KEXEC_ARGS $standard_kexec_args \
 		--command-line="$KDUMP_COMMANDLINE" \
@@ -317,13 +390,6 @@ function propagate_ssh_key()
 		exit 1
 	fi
 
-	#Check if selinux is on... must flip to permissive mode
-	#for the moment to create key, then flip back...
-	se_enforce=`/usr/sbin/sestatus | grep -c "^Current mode.*enforcing"`
-	if [ "$se_enforce" -ge 1 ]; then
-		/usr/sbin/setenforce 0 2>&1 > /dev/null
-	fi
-
 	local KEYFILE=$SSH_KEY_LOCATION
 	local errmsg="Failed to propagate ssh key"
 
@@ -336,11 +402,6 @@ function propagate_ssh_key()
 		echo "done."
 	fi
 
-	#If necessary, flip selinux back to enforcing
-	if [ "$se_enforce" -ge 1 ]; then
-		/usr/sbin/setenforce 1 2>&1 > /dev/null
-	fi
-	
 	#now find the target ssh user and server to contact.
 	SSH_USER=`echo $DUMP_TARGET | cut -d\  -f2 | cut -d@ -f1`
 	SSH_SERVER=`echo $DUMP_TARGET | sed -e's/\(.*@\)\(.*$\)/\2/'`
@@ -358,12 +419,8 @@ function propagate_ssh_key()
 		
 }
 
-function status()
+function check_current_kdump_status()
 {
-	if [ ! -e /sys/kernel/kexec_crash_loaded ]
-	then
-		return 2 
-	fi
 	rc=`cat /sys/kernel/kexec_crash_loaded`
 	if [ $rc == 1 ]; then
 		return 0
@@ -474,6 +531,70 @@ selinux_relabel()
 	done
 }
 
+# Check if secure boot is being enforced.
+#
+# Per Peter Jones, we need check efivar SecureBoot-$(the UUID) and
+# SetupMode-$(the UUID), they are both 5 bytes binary data. The first four
+# bytes are the attributes associated with the variable and can safely be
+# ignored, the last bytes are one-byte true-or-false variables. If SecureBoot
+# is 1 and SetupMode is 0, then secure boot is being enforced.
+#
+# SecureBoot-UUID won't always be set when securelevel is 1. For legacy-mode
+# and uefi-without-seucre-enabled system, we can manually enable secure mode
+# by writing "1" to securelevel. So check both efi var and secure mode is a 
+# more sane way.
+#
+# Assume efivars is mounted at /sys/firmware/efi/efivars.
+function is_secure_boot_enforced()
+{
+	local secure_boot_file setup_mode_file
+	local secure_boot_byte setup_mode_byte
+
+	secure_boot_file=$(find /sys/firmware/efi/efivars -name SecureBoot-* 2>/dev/null)
+	setup_mode_file=$(find /sys/firmware/efi/efivars -name SetupMode-* 2>/dev/null)
+
+	if [ -f "$secure_boot_file" ] && [ -f "$setup_mode_file" ]; then
+		secure_boot_byte=$(hexdump -v -e '/1 "%d\ "' $secure_boot_file|cut -d' ' -f 5)
+		setup_mode_byte=$(hexdump -v -e '/1 "%d\ "' $setup_mode_file|cut -d' ' -f 5)
+
+		if [ "$secure_boot_byte" = "1" ] && [ "$setup_mode_byte" = "0" ]; then
+			return 0
+		fi
+	fi
+
+	return 1
+}
+
+# Check if secure mode is being enforced (securelevel =? 1)
+function is_secure_mode_enforced()
+{
+	local secure_mode_byte
+
+	secure_mode_byte=$(cat /sys/kernel/security/securelevel)
+
+	if [ "$secure_mode_byte" = "1" ]; then
+		return 0
+	fi
+
+	return 1
+}
+
+function check_kdump_feasibility()
+{
+	if is_secure_boot_enforced; then
+		echo "Secure Boot is Enabled. Kdump service can't be started. Disable Secure Boot and retry"
+		return 1;
+	elif is_secure_mode_enforced; then
+		echo "securelevel is set to 1 (Secure Mode). Kdump service can't be started."
+		return 1
+	fi
+
+	if [ ! -e /sys/kernel/kexec_crash_loaded ]; then
+		echo "Kdump is not supported on this kernel"
+		return 1
+	fi
+}
+
 function start()
 {
 	check_config
@@ -491,16 +612,16 @@ function start()
 		return 1
 	fi
 
-	status 
-	rc=$?
-	if [ $rc == 2 ]; then
-		echo "Kdump is not supported on this kernel: [WARNING]"
-		return 1;
-	else
-		if [ $rc == 0 ]; then
-			echo "Kdump already running: [WARNING]"
-			return 0
-		fi
+	check_kdump_feasibility
+	if [ $? -ne 0 ]; then
+		echo "Starting kdump: [FAILED]"
+		return 1
+	fi
+
+	check_current_kdump_status
+	if [ $? == 0 ]; then
+		echo "Kdump already running: [WARNING]"
+		return 0
 	fi
 
 	if check_ssh_config; then
@@ -543,52 +664,55 @@ if [ ! -f "$KDUMP_CONFIG_FILE" ]; then
 	exit 1
 fi
 
+main ()
+{
+	case "$1" in
+	  start)
+		if [ -s /proc/vmcore ]; then
+			save_core
+			reboot
+		else
+			start
+		fi
+		;;
+	  stop)
+		stop
+		;;
+	  status)
+		EXIT_CODE=0
+		check_current_kdump_status
+		case "$?" in
+		  0)
+			echo "Kdump is operational"
+			EXIT_CODE=0
+			;;
+		  1)
+			echo "Kdump is not operational"
+			EXIT_CODE=3
+			;;
+		esac
+		exit $EXIT_CODE
+		;;
+	  restart)
+		stop
+		start
+		;;
+	  condrestart)
+		;;
+	  propagate)
+		propagate_ssh_key
+		;;
+	  *)
+		echo $"Usage: $0 {start|stop|status|restart|propagate}"
+		exit 1
+	esac
+}
+
 # Other kdumpctl instances will block in queue, until this one exits
 single_instance_lock
 
-case "$1" in
-  start)
-	if [ -s /proc/vmcore ]; then
-		save_core
-		reboot
-	else
-		start
-	fi
-	;;
-  stop)
-	stop
-	;;
-  status)
-	EXIT_CODE=0
-	status
-	case "$?" in
-	0)
-		echo "Kdump is operational"
-		EXIT_CODE=0
-		;;
-	1)
-		echo "Kdump is not operational"
-		EXIT_CODE=3
-		;;
-	2)
-		echo "Kdump is unsupported on this kernel"
-		EXIT_CODE=3
-		;;
-	esac
-	exit $EXIT_CODE
-	;;
-  restart)
-	stop
-	start
-	;;
-  condrestart)
-	;;
-  propagate)
-	propagate_ssh_key
-	;;
-  *)
-	echo $"Usage: $0 {start|stop|status|restart|propagate}"
-	exit 1
-esac
+# To avoid fd 9 leaking, we invoke a subshell, close fd 9 and call main.
+# So that fd isn't leaking when main is invoking a subshell.
+(exec 9<&-; main $1)
 
 exit $?

@@ -14,7 +14,7 @@ SSH_KEY_LOCATION="/root/.ssh/kdump_id_rsa"
 SAVE_PATH=$(grep ^path $conf_file| cut -d' '  -f2)
 [ -z "$SAVE_PATH" ] && SAVE_PATH="/var/crash"
 extra_modules=""
-dracut_args=("--hostonly" "-o" "plymouth dash")
+dracut_args=("--hostonly" "--hostonly-cmdline" "-o" "plymouth dash")
 OVERRIDE_RESETTABLE=0
 
 perror_exit() {
@@ -134,6 +134,7 @@ is_readonly_mount() {
 
 #Function: get_ssh_size
 #$1=dump target
+#called from while loop and shouldn't read from stdin, so we're using "ssh -n"
 get_ssh_size() {
     local _opt _out _size
     _opt="-i $SSH_KEY_LOCATION -o BatchMode=yes -o StrictHostKeyChecking=yes"
@@ -141,19 +142,21 @@ get_ssh_size() {
     [ $? -ne 0 ] && {
         perror_exit "checking remote ssh server available size failed."
     }
-    #ssh output removed the line break, so print $11 instead of $4
-    _size=$(echo -n $_out|tail -1 | awk '{print $11}')
+
+    #ssh output removed the line break, so print field NF-2
+    _size=$(echo -n $_out| awk '{avail=NF-2; print $avail}')
     echo -n $_size
 }
 
 #mkdir if save path does not exist on ssh dump target
 #$1=ssh dump target
 #caller should ensure write permission on $DUMP_TARGET:$SAVE_PATH
+#called from while loop and shouldn't read from stdin, so we're using "ssh -n"
 mkdir_save_path_ssh()
 {
     local _opt _dir
     _opt="-i $SSH_KEY_LOCATION -o BatchMode=yes -o StrictHostKeyChecking=yes"
-    ssh -q $_opt $1 mkdir -p $SAVE_PATH 2>&1 > /dev/null
+    ssh -qn $_opt $1 mkdir -p $SAVE_PATH 2>&1 > /dev/null
     _ret=$?
     if [ $_ret -ne 0 ]; then
         perror_exit "mkdir failed on $DUMP_TARGET:$SAVE_PATH"
@@ -165,7 +168,7 @@ mkdir_save_path_ssh()
     if [ $_ret -ne 0 ]; then
         perror_exit "Could not create temporary directory on $DUMP_TARGET:$SAVE_PATH. Make sure user has write permission on destination"
     fi
-    ssh -q $_opt $1 rmdir $_dir
+    ssh -qn $_opt $1 rmdir $_dir
 
     return 0
 }
@@ -344,16 +347,34 @@ get_block_dump_target()
 {
     local _target
 
-    if is_ssh_dump_target || is_nfs_dump_target; then
-        return
-    fi
 
-    _target=$(egrep "^ext[234]|^xfs|^btrfs|^minix|^raw" /etc/kdump.conf 2>/dev/null |awk '{print $2}')
+    _target=$(get_user_configured_dump_disk)
     [ -n "$_target" ] && echo $(to_dev_name $_target) && return
 
     #get rootfs device name
-    _target=$(findmnt -k -f -n -o SOURCE /)
+    _target=$(get_root_fs_device)
     [ -b "$_target" ] && echo $(to_dev_name $_target)
+}
+
+# If no dump disk is specified make sure /var/crash is not mounted on a
+# separate disk.
+check_block_dump_target()
+{
+    local _target
+    local _mntpoint
+
+    is_user_configured_dump_target && return
+
+    _target=$(get_root_fs_device)
+    if [ -b "$_target" ]; then
+        mkdir -p $SAVE_PATH
+        _mntpoint=`df $SAVE_PATH | tail -1 |  awk '{print $NF}'`
+        if [ "$_mntpoint" != "/" ]; then
+            perror "No dump target specified. Default dump target is rootfs block device."
+            perror "But dump path $SAVE_PATH is not backed by rootfs block device. "
+            perror_exit "Either explicitly specify a dump target or specify a dump path backed by rootfs block device"
+        fi
+    fi
 }
 
 get_default_action_target()
@@ -451,10 +472,6 @@ check_resettable()
     return 1
 }
 
-if ! check_resettable; then
-    exit 1
-fi
-
 # $1: maj:min
 is_crypt()
 {
@@ -465,7 +482,7 @@ is_crypt()
     eval "$line"
     [[ "$ID_FS_TYPE" = "crypto_LUKS" ]] && {
         dev=$(udevadm info --query=all --path=/sys/dev/block/$majmin | awk -F= '/DEVNAME/{print $2}')
-        perror "Device $dev is encrypted, can not be used in kdump."
+        echo "Device $dev is encrypted."
         return 0
     }
     return 1
@@ -480,18 +497,17 @@ check_crypt()
 
     [ $_ret -eq 0 ] && return
 
-    if [ $_ret -eq 1 ]; then
-        _target=$(get_block_dump_target)
-        perror "Can not save vmcore to target device $_target."
-    elif [ $_ret -eq 2 ]; then
-        perror "Default action is dump_to_rootfs but can not save vmcore to root device."
-    fi
-
     return 1
 }
 
-if ! check_crypt; then
+check_block_dump_target
+
+if ! check_resettable; then
     exit 1
+fi
+
+if ! check_crypt; then
+    echo "Warning: Encrypted device is in dump path. User will prompted for password during second kernel boot."
 fi
 
 # firstly get right SSH_KEY_LOCATION

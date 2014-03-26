@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.4
-Release: 13%{?dist}
+Release: 30%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -17,7 +17,7 @@ Source9: http://downloads.sourceforge.net/project/makedumpfile/makedumpfile/1.5.
 Source10: kexec-kdump-howto.txt
 Source11: firstboot_kdump.py
 Source12: mkdumprd.8
-Source13: kexec-tools-po.tar.gz
+Source13: kexec-tools-po-20131224.tgz
 Source14: 98-kexec.rules
 Source15: kdump.conf.5
 Source16: kdump.service
@@ -25,6 +25,8 @@ Source17: rhcrashkernel-param
 Source18: kdump.sysconfig.s390x
 Source19: eppic_030413.tar.gz
 Source20: kdump-lib.sh
+Source21: kdump-in-cluster-environment.txt
+Source22: supported-kdump-targets.txt
 
 #######################################
 # These are sources for mkdumpramfs
@@ -38,7 +40,8 @@ Requires(post): systemd-units
 Requires(preun): systemd-units
 Requires(postun): systemd-units
 Requires(pre): coreutils sed zlib 
-Requires: dracut, dracut-network, ethtool
+Requires: dracut >= 033-145
+Requires: dracut-network, ethtool
 BuildRequires: zlib-devel zlib zlib-static elfutils-devel-static glib2-devel bzip2-devel ncurses-devel bison flex lzo-devel snappy-devel
 BuildRequires: pkgconfig intltool gettext 
 BuildRequires: systemd-units
@@ -69,6 +72,7 @@ Patch101: kexec-tools-2.0.4-kdump-x86-Process-multiple-Crash-kernel-in-proc-iome
 # Patches 301 through 400 are meant for ppc64 kexec-tools enablement
 #
 Patch301: kexec-tools-2.0.4-makedumpfile-Add-vmap_area_list-definition-for-ppc-ppc64.patch
+Patch302: kexec-tools-2.0.4-makedumpfile-Support-to-filter-dump-for-kernels-that-use.patch
 
 #
 # Patches 401 through 500 are meant for s390 kexec-tools enablement
@@ -88,7 +92,14 @@ Patch607: kexec-tools-2.0.4-makedumpfile-Update-pfn_cyclic-when-the-cyclic-buffe
 Patch608: kexec-tools-2.0.4-makedumpfile-Use-divideup-to-calculate-maximum-required-bit.patch
 Patch609: kexec-tools-2.0.4-makedumpfile-cache-Allocate-buffers-at-initialization-t.patch
 Patch610: kexec-tools-2.0.4-makedumpfile-cache-Reuse-entry-in-pending-list.patch
-Patch611: kexec-tools-2.0.4-makedumpfile-disable-mmap.patch
+Patch612: kexec-tools-2.0.4-makedumpfile-Understand-v3.11-rc4-dmesg.patch
+Patch613: kexec-tools-2.0.4-makedumpfile-Assign-non-printable-value-as-short-option.patch
+Patch614: kexec-tools-2.0.4-makedumpfile-Add-help-and-man-message-for-help.patch
+Patch615: kexec-tools-2.0.4-makedumpfile-Add-non-mmap-option-to-disable-mmap-manually.patch
+Patch616: kexec-tools-2.0.4-makedumpfile-Fall-back-to-read-when-mmap-fails.patch
+Patch617: kexec-tools-2.0.4-vmcore-dmesg-struct_val_u64-not-casting-u64-to-u32.patch
+Patch618: kexec-tools-2.0.4-makedumpfile-Improve-progress-information-for-huge-memor.patch
+Patch619: kexec-tools-2.0.4-vmcore-dmesg-stack-smashing-happend-in-extreme-case.patch
 
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
@@ -127,11 +138,18 @@ tar -z -x -v -f %{SOURCE19}
 %patch608 -p1
 %patch609 -p1
 %patch610 -p1
-%patch611 -p1
 %patch001 -p1
 %patch002 -p1
 %patch003 -p1
-
+%patch612 -p1
+%patch302 -p1
+%patch613 -p1
+%patch614 -p1
+%patch615 -p1
+%patch616 -p1
+%patch617 -p1
+%patch618 -p1
+%patch619 -p1
 
 tar -z -x -v -f %{SOURCE13}
 
@@ -157,7 +175,9 @@ export CFLAGS="-O2 -g -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2"
     --sbindir=/sbin
 rm -f kexec-tools.spec.in
 # setup the docs
-cp %{SOURCE10} . 
+cp %{SOURCE10} .
+cp %{SOURCE21} .
+cp %{SOURCE22} . 
 
 make
 %ifarch %{ix86} x86_64 ia64 ppc64 s390x
@@ -205,6 +225,8 @@ install -m 755 %{SOURCE17} $RPM_BUILD_ROOT/usr/sbin/rhcrashkernel-param
 %ifarch %{ix86} x86_64 ia64 ppc64 s390x
 install -m 755 makedumpfile-1.5.4/makedumpfile $RPM_BUILD_ROOT/sbin/makedumpfile
 install -m 644 makedumpfile-1.5.4/makedumpfile.8.gz $RPM_BUILD_ROOT/%{_mandir}/man8/makedumpfile.8.gz
+install -m 644 makedumpfile-1.5.4/makedumpfile.conf.5.gz $RPM_BUILD_ROOT/%{_mandir}/man5/makedumpfile.conf.5.gz
+install -m 644 makedumpfile-1.5.4/makedumpfile.conf $RPM_BUILD_ROOT/%{_sysconfdir}/makedumpfile.conf.sample
 install -m 755 makedumpfile-1.5.4/eppic_makedumpfile.so $RPM_BUILD_ROOT/%{_libdir}/eppic_makedumpfile.so
 %endif
 make -C kexec-tools-po install DESTDIR=$RPM_BUILD_ROOT
@@ -323,6 +345,9 @@ done
 %{_bindir}/*
 %{_datadir}/kdump
 %{_prefix}/lib/kdump
+%ifarch %{ix86} x86_64 ia64 ppc64 s390x
+%{_sysconfdir}/makedumpfile.conf.sample
+%endif
 %config(noreplace,missingok) %{_sysconfdir}/sysconfig/kdump
 %config(noreplace,missingok) %{_sysconfdir}/kdump.conf
 %ifnarch s390x
@@ -337,6 +362,8 @@ done
 %doc COPYING
 %doc TODO
 %doc kexec-kdump-howto.txt
+%doc kdump-in-cluster-environment.txt
+%doc supported-kdump-targets.txt
 
 %ifarch %{ix86} x86_64 ia64 ppc64 s390x
 %files eppic
@@ -344,6 +371,75 @@ done
 %endif
 
 %changelog
+* Wed Mar 26 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-30
+- fix issue when dump path is mounted on nfs.
+
+* Tue Mar 18 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-29
+- vmcore-dmesg: stack smashing fix
+- get_ssh_size fix for localized df output
+
+* Mon Mar 10 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-28
+- Document supported/unsupported/unknown list of dump targets
+- Warn user about save vmcore path mounted by another disk
+
+* Tue Mar 04 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-27
+- mkdumprd: call dracut with --hostonly-cmdline (dracut >= 033-145)
+- warning on secure boot enabled platform
+
+* Tue Mar 04 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-26
+- Regression fix on wdt kernel module install
+
+* Mon Mar 03 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-25
+- kdumpctl: Pass disable_cpu_apicid to kexec of capture kernel
+- Relax restriction of dumping on encrypted target
+- ssh dump: create random-seed manually
+
+* Mon Feb 17 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-24
+- remove selinux flipping when propagating ssh key
+- add kdump-in-cluster-environment.txt to rpm pkg
+- Secure Boot status check warning
+- Some watchdog driver support
+
+* Wed Jan 29 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-23
+- Add acpi_no_memhotplug to kdump kernel
+- Add fence kdump support
+
+* Fri Jan 24 2014 Daniel Mach <dmach@redhat.com> - 2.0.4-22
+- Mass rebuild 2014-01-24
+
+* Wed Jan 22 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-21
+- makedumpfile: Improve progress information for huge memory system
+- s390: use nr_cpus=1 instead of maxcpus=1
+
+* Fri Jan 17 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-20
+- vmcore-dmesg: fix timestamp error in vmcore-dmesg.txt
+- makedumpfile: re-enable mmap() and introduce --non-mmap
+- kdump.conf uncomment default core_collector line
+- fix an issue when 'ssh' directive appearing in kdump.conf, the rest part of
+  lines in this file are ignored
+
+* Fri Dec 27 2013 Daniel Mach <dmach@redhat.com> - 2.0.4-19
+- Mass rebuild 2013-12-27
+
+* Tue Dec 24 2013 WANG Chao <chaowang@redhat.com> - 2.0.4-18
+- kexec-tools.spec: only install makedumpfile.conf on ix86 x86_64 ppc64 s390x
+
+* Tue Dec 24 2013 WANG Chao <chaowang@redhat.com> - 2.0.4-17
+- kexec-tools.spec: remove /etc/kdump-adv-conf/
+
+* Tue Dec 24 2013 WANG Chao <chaowang@redhat.com> - 2.0.4-16
+- update translation files
+
+* Tue Dec 17 2013 WANG Chao <chaowang@redhat.com> - 2.0.4-15
+- makedumpfile: default to lzo compression
+- makedumpfile: add makedumpfile.conf.sample and its manpage
+
+* Tue Dec 03 2013 WANG Chao <chaowang@redhat.com> - 2.0.4-14
+- Add rd.memdebug in kdump module
+- kdumpctl: Avoid leaking fd to subshell
+- makedumpfile: Understand >= v3.11-rc4 dmesg
+- makedumpfile, ppc: Support to filter dump for kernels that use CONFIG_SPARSEMEM_VMEMMAP.
+
 * Fri Nov 15 2013 WANG Chao <chaowang@redhat.com> - 2.0.4-13
 - makedumpfile: disable mmap()
 
