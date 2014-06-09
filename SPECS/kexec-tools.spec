@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.4
-Release: 30%{?dist}
+Release: 32%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -27,6 +27,7 @@ Source19: eppic_030413.tar.gz
 Source20: kdump-lib.sh
 Source21: kdump-in-cluster-environment.txt
 Source22: supported-kdump-targets.txt
+Source23: kdump-dep-generator.sh
 
 #######################################
 # These are sources for mkdumpramfs
@@ -219,6 +220,7 @@ install -m 644 %{SOURCE14} $RPM_BUILD_ROOT%{_sysconfdir}/udev/rules.d/98-kexec.r
 %endif
 install -m 644 %{SOURCE15} $RPM_BUILD_ROOT%{_mandir}/man5/kdump.conf.5
 install -m 644 %{SOURCE16} $RPM_BUILD_ROOT%{_unitdir}/kdump.service
+install -m 755 -D %{SOURCE23} $RPM_BUILD_ROOT%{_prefix}/lib/systemd/system-generators/kdump-dep-generator.sh
 mkdir -p $RPM_BUILD_ROOT/usr/sbin
 install -m 755 %{SOURCE17} $RPM_BUILD_ROOT/usr/sbin/rhcrashkernel-param
 
@@ -358,6 +360,7 @@ done
 %{_mandir}/man8/*
 %{_mandir}/man5/*
 %{_unitdir}/kdump.service
+%{_prefix}/lib/systemd/system-generators/kdump-dep-generator.sh
 %doc News
 %doc COPYING
 %doc TODO
@@ -371,6 +374,12 @@ done
 %endif
 
 %changelog
+* Wed Apr 30 2014 Madper Xie <cxie@redhat.com> - 2.0.4-32
+- spec: fix wrong source id
+
+* Wed Apr 30 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-31
+- generate kdump service dependencies on the fly
+
 * Wed Mar 26 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-30
 - fix issue when dump path is mounted on nfs.
 
