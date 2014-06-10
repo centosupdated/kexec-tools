@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.4
-Release: 32%{?dist}
+Release: 32%{?dist}.1
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -374,6 +374,9 @@ done
 %endif
 
 %changelog
+* Fri May 09 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-32.1
+- remove "nofail" from mount options
+
 * Wed Apr 30 2014 Madper Xie <cxie@redhat.com> - 2.0.4-32
 - spec: fix wrong source id
 
