@@ -57,10 +57,12 @@ class moduleClass(Module):
 	# possible bootloaders we'll need to adjust
 	#			 bootloader : (config file, kdump offset)
 	bootloaders = { "grub"   : (["/boot/grub/grub.conf", \
-				"/boot/efi/EFI/redhat/grub.conf"], [16, 256]),\
+				"/boot/efi/EFI/redhat/grub.conf", \
+				"/boot/efi/EFI/centos/grub.conf"], [16, 256]),\
 			"grub2"   : (["/boot/grub2/grub.cfg", \
 				"/boot/efi/EFI/fedora/grub.cfg", \
-				"/boot/efi/EFI/redhat/grub.cfg"], [16, 256]),\
+				"/boot/efi/EFI/redhat/grub.cfg", \
+				"/boot/efi/EFI/centos/grub.cfg"], [16, 256]),\
 			"zipl" : (["/etc/zipl.conf"], [0]),\
 			"yaboot" : (["/boot/etc/yaboot.conf"], [32]) }
 	bootloader = None
