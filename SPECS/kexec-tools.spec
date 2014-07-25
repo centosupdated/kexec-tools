@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.4
-Release: 32%{?dist}.1
+Release: 32%{?dist}.2
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -101,6 +101,8 @@ Patch616: kexec-tools-2.0.4-makedumpfile-Fall-back-to-read-when-mmap-fails.patch
 Patch617: kexec-tools-2.0.4-vmcore-dmesg-struct_val_u64-not-casting-u64-to-u32.patch
 Patch618: kexec-tools-2.0.4-makedumpfile-Improve-progress-information-for-huge-memor.patch
 Patch619: kexec-tools-2.0.4-vmcore-dmesg-stack-smashing-happend-in-extreme-case.patch
+Patch620: kexec-tools-2.0.4-Enumerate-all-sys-devices-system-cpu-cpuN-when-they-.patch
+Patch621: kexec-tools-2.0.4-Fix-mistaken-check-of-stat-2-return-value.patch
 
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
@@ -151,6 +153,8 @@ tar -z -x -v -f %{SOURCE19}
 %patch617 -p1
 %patch618 -p1
 %patch619 -p1
+%patch620 -p1
+%patch621 -p1
 
 tar -z -x -v -f %{SOURCE13}
 
@@ -374,6 +378,10 @@ done
 %endif
 
 %changelog
+* Fri Jul 04 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-32.2
+- kexec hotplug/remove fix
+- handle IPADDR option in ifcfg-*
+
 * Fri May 09 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-32.1
 - remove "nofail" from mount options
 
