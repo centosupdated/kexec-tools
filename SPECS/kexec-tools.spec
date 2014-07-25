@@ -378,6 +378,9 @@ done
 %endif
 
 %changelog
+* Fri Jul 25 2014 Johnny Hughes <johnny@centos.org>  2.0.4-32.2.el7.centos
+- modify SOURCE firstboot_kdump.py to include centos in EFI
+
 * Fri Jul 04 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-32.2
 - kexec hotplug/remove fix
 - handle IPADDR option in ifcfg-*
