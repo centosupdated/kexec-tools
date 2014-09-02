@@ -378,6 +378,9 @@ done
 %endif
 
 %changelog
+* Tue Sep 02 2014 Johnny Hughes <johnny@centos.org> - 2.0.4-32.3.el7.centos
+- modify SOURCE firstboot_kdump.py to include centos in EFI
+
 * Thu Aug 07 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-32.3
 - Fix an issue that can't bring up the correct network device
 
