@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.4
-Release: 32%{?dist}.2
+Release: 32%{?dist}.3
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -378,8 +378,8 @@ done
 %endif
 
 %changelog
-* Fri Jul 25 2014 Johnny Hughes <johnny@centos.org>  2.0.4-32.2.el7.centos
-- modify SOURCE firstboot_kdump.py to include centos in EFI
+* Thu Aug 07 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-32.3
+- Fix an issue that can't bring up the correct network device
 
 * Fri Jul 04 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-32.2
 - kexec hotplug/remove fix
