@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.4
-Release: 32%{?dist}.3
+Release: 32%{?dist}.4
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -103,6 +103,7 @@ Patch618: kexec-tools-2.0.4-makedumpfile-Improve-progress-information-for-huge-m
 Patch619: kexec-tools-2.0.4-vmcore-dmesg-stack-smashing-happend-in-extreme-case.patch
 Patch620: kexec-tools-2.0.4-Enumerate-all-sys-devices-system-cpu-cpuN-when-they-.patch
 Patch621: kexec-tools-2.0.4-Fix-mistaken-check-of-stat-2-return-value.patch
+Patch622: kexec-tools-2.0.4-makedumpfile-Fix-a-segmentation-fault-when-physical-addr.patch
 
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
@@ -155,6 +156,7 @@ tar -z -x -v -f %{SOURCE19}
 %patch619 -p1
 %patch620 -p1
 %patch621 -p1
+%patch622 -p1
 
 tar -z -x -v -f %{SOURCE13}
 
@@ -378,8 +380,8 @@ done
 %endif
 
 %changelog
-* Tue Sep 02 2014 Johnny Hughes <johnny@centos.org> - 2.0.4-32.3.el7.centos
-- modify SOURCE firstboot_kdump.py to include centos in EFI
+* Mon Sep 15 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-32.4
+- Fix a segmentation fault when physical address exceeds 8TB boundary.
 
 * Thu Aug 07 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-32.3
 - Fix an issue that can't bring up the correct network device
