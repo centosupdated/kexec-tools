@@ -380,6 +380,9 @@ done
 %endif
 
 %changelog
+* Fri Sep 26 2014 Johnny Hughes <johnny@centos.org> - 2.0.4-32.4.el7.centos
+- modify SOURCE firstboot_kdump.py to include centos in EFI
+
 * Mon Sep 15 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-32.4
 - Fix a segmentation fault when physical address exceeds 8TB boundary.
 
