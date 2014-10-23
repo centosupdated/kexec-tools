@@ -380,6 +380,9 @@ done
 %endif
 
 %changelog
+* Thu OCt 23 2014 Johnny Hughes <johnny@centos.org> - 2.0.4-32.5
+- modify SOURCE firstboot_kdump.py to include centos in EFI
+
 * Wed Oct 08 2014 WANG Chao <chaowang@redhat.com> - 2.0.4-32.5
 - Fix an issue on iscsi boot environment
 
