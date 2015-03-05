@@ -20,7 +20,7 @@ depends() {
         _dep="$_dep drm"
     fi
 
-    if is_fence_kdump; then
+    if [ is_generic_fence_kdump -o is_pcs_fence_kdump ]; then
         _dep="$_dep network"
     fi
 
@@ -79,6 +79,11 @@ kdump_static_ip() {
        _gateway=$(ip route list dev $_netdev | awk '/^default /{print $3}')
        echo -n "${_srcaddr}::${_gateway}:${_netmask}::"
     fi
+
+    /sbin/ip route show | grep -v default | grep "^[[:digit:]].*via.* $_netdev " |\
+    while read line; do
+        echo $line | awk '{printf("rd.route=%s:%s:%s\n", $1, $3, $5)}'
+    done >> ${initdir}/etc/cmdline.d/45route-static.conf
 }
 
 kdump_get_mac_addr() {
@@ -295,6 +300,41 @@ kdump_install_net() {
     fi
 }
 
+default_dump_target_install_conf()
+{
+    local _target _fstype
+    local _s  _t
+    local _mntpoint
+    local _path _save_path
+
+    is_user_configured_dump_target && return
+
+    _save_path=$(get_option_value "path")
+    [ -z "$_save_path" ] && _save_path=$DEFAULT_PATH
+
+    _mntpoint=$(get_mntpoint_from_path $_save_path)
+    _target=$(get_target_from_path $_save_path)
+    if [ "$_mntpoint" != "/" ]; then
+        _fstype=$(get_fs_type_from_target $_target)
+
+        if $(is_fs_type_nfs $_fstype); then
+            kdump_install_net "$_target"
+            _fstype="nfs"
+        else
+            _target=$(kdump_to_udev_name $_target)
+        fi
+
+        echo "$_fstype $_target" >> /tmp/$$-kdump.conf
+
+        _path=${_save_path##"$_mntpoint"}
+
+        #erase the old path line, then insert the parsed path
+        sed -i "/^path/d" /tmp/$$-kdump.conf
+        echo "path $_path" >> /tmp/$$-kdump.conf
+    fi
+
+}
+
 #install kdump.conf and what user specifies in kdump.conf
 kdump_install_conf() {
     sed -ne '/^#/!p' /etc/kdump.conf > /tmp/$$-kdump.conf
@@ -305,7 +345,7 @@ kdump_install_conf() {
         config_val=$(strip_comments $config_val)
         case "$config_opt" in
         ext[234]|xfs|btrfs|minix|raw)
-            sed -i -e "s#$config_val#$(kdump_to_udev_name $config_val)#" /tmp/$$-kdump.conf
+            sed -i -e "s#^$config_opt[[:space:]]\+$config_val#$config_opt $(kdump_to_udev_name $config_val)#" /tmp/$$-kdump.conf
             ;;
         ssh|nfs)
             kdump_install_net "$config_val"
@@ -319,9 +359,23 @@ kdump_install_conf() {
         esac
     done < /etc/kdump.conf
 
-    kdump_check_fence_kdump
+    default_dump_target_install_conf
+
+    kdump_configure_fence_kdump  "/tmp/$$-kdump.conf"
     inst "/tmp/$$-kdump.conf" "/etc/kdump.conf"
     rm -f /tmp/$$-kdump.conf
+}
+
+# Default sysctl parameters should suffice for kdump kernel.
+# Remove custom configurations sysctl.conf & sysctl.d/*
+remove_sysctl_conf() {
+
+    # As custom configurations like vm.min_free_kbytes can lead
+    # to OOM issues in kdump kernel, avoid them
+    rm -f "${initdir}/etc/sysctl.conf"
+    rm -rf "${initdir}/etc/sysctl.d"
+    rm -rf "${initdir}/run/sysctl.d"
+    rm -rf "${initdir}/usr/lib/sysctl.d"
 }
 
 kdump_iscsi_get_rec_val() {
@@ -452,13 +506,9 @@ kdump_check_iscsi_targets () {
     }
 }
 
-
-# setup fence_kdump in cluster
-# setup proper network and install needed files
-# also preserve '[node list]' for 2nd kernel /etc/fence_kdump_nodes
-kdump_check_fence_kdump () {
+# retrieves fence_kdump nodes from Pacemaker cluster configuration
+get_pcs_fence_kdump_nodes() {
     local nodes
-    is_fence_kdump || return 1
 
     # get cluster nodes from cluster cib, get interface and ip address
     nodelist=`pcs cluster cib | xmllint --xpath "/cib/status/node_state/@uname" -`
@@ -470,18 +520,55 @@ kdump_check_fence_kdump () {
         eval $node
         nodename=$uname
         # Skip its own node name
-        if [ "$nodename" = `hostname` ]; then
+        if [ "$nodename" = `hostname` -o "$nodename" = `hostname -s` ]; then
             continue
         fi
         nodes="$nodes $nodename"
-
-        kdump_install_net $nodename
     done
-    echo
 
-    echo "$nodes" > ${initdir}/$FENCE_KDUMP_NODES
+    echo $nodes
+}
+
+# retrieves fence_kdump args from config file
+get_pcs_fence_kdump_args() {
+    if [ -f $FENCE_KDUMP_CONFIG_FILE ]; then
+        . $FENCE_KDUMP_CONFIG_FILE
+        echo $FENCE_KDUMP_OPTS
+    fi
+}
+
+# setup fence_kdump in cluster
+# setup proper network and install needed files
+kdump_configure_fence_kdump () {
+    local kdump_cfg_file=$1
+    local nodes
+    local args
+
+    if is_generic_fence_kdump; then
+        nodes=$(get_option_value "fence_kdump_nodes")
+
+    elif is_pcs_fence_kdump; then
+        nodes=$(get_pcs_fence_kdump_nodes)
+
+        # set appropriate options in kdump.conf
+        echo "fence_kdump_nodes $nodes" >> ${kdump_cfg_file}
+
+        args=$(get_pcs_fence_kdump_args)
+        if [ -n "$args" ]; then
+            echo "fence_kdump_args $args" >> ${kdump_cfg_file}
+        fi
+
+    else
+        # fence_kdump not configured
+        return 1
+    fi
+
+    # setup network for each node
+    for node in ${nodes}; do
+        kdump_install_net $node
+    done
+
     dracut_install $FENCE_KDUMP_SEND
-    dracut_install -o $FENCE_KDUMP_CONFIG
 }
 
 # Install a random seed used to feed /dev/urandom
@@ -499,7 +586,7 @@ kdump_install_random_seed() {
 
 install() {
     kdump_install_conf
-    >"$initdir/lib/dracut/no-emergency-shell"
+    remove_sysctl_conf
 
     if is_ssh_dump_target; then
         kdump_install_random_seed
@@ -514,8 +601,17 @@ install() {
     inst "/bin/cut" "/bin/cut"
     inst "/sbin/makedumpfile" "/sbin/makedumpfile"
     inst "/sbin/vmcore-dmesg" "/sbin/vmcore-dmesg"
-    inst_hook pre-pivot 9999 "$moddir/kdump.sh"
     inst "/lib/kdump/kdump-lib.sh" "/lib/kdump-lib.sh"
+    inst "/lib/kdump/kdump-lib-initramfs.sh" "/lib/kdump-lib-initramfs.sh"
+    inst "$moddir/kdump.sh" "/usr/bin/kdump.sh"
+    inst "$moddir/kdump-capture.service" "$systemdsystemunitdir/kdump-capture.service"
+    ln_r "$systemdsystemunitdir/kdump-capture.service" "$systemdsystemunitdir/initrd.target.wants/kdump-capture.service"
+    inst "$moddir/kdump-error-handler.sh" "/usr/bin/kdump-error-handler.sh"
+    inst "$moddir/kdump-error-handler.service" "$systemdsystemunitdir/kdump-error-handler.service"
+    # Replace existing emergency service
+    cp "$moddir/kdump-emergency.service" "$initdir/$systemdsystemunitdir/emergency.service"
+    # Also redirect dracut-emergency to kdump error handler
+    ln_r "$systemdsystemunitdir/emergency.service" "$systemdsystemunitdir/dracut-emergency.service"
 
     # Check for all the devices and if any device is iscsi, bring up iscsi
     # target. Ideally all this should be pushed into dracut iscsi module
