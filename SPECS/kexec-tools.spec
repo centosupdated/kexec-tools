@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.7
-Release: 19%{?dist}
+Release: 19%{?dist}.2
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -90,6 +90,7 @@ Patch303: kexec-tools-2.0.7-ppc64-kdump-Fix-ELF-header-endianess.patch
 # Patches 601 onward are generic patches
 #
 Patch601: kexec-tools-2.0.3-disable-kexec-test.patch
+Patch602: kexec-tools-2.0.7-makedumpfile-sadump-Support-more-than-16TB-physical-memory.patch
 
 #
 # Patch 701 through 800 are meant for kdump anaconda addon
@@ -130,10 +131,11 @@ tar -z -x -v -f %{SOURCE25}
 
 
 %patch101 -p1
-%patch601 -p1
 %patch301 -p1
 %patch302 -p1
 %patch303 -p1
+%patch601 -p1
+%patch602 -p1
 
 
 %ifarch ppc
@@ -353,6 +355,18 @@ done
 %doc
 
 %changelog
+* Tue Apr 21 2015 Baoquan He <bhe@redhat.com> - 2.0.7-19.2
+- dracut-module-setup: Enhance kdump to support the bind mounted feature in Atomic
+- Fix the warning if the target path is bind mount in Atomic
+- Get the mount point correctly, if the device has several mount point
+- kdump-lib: Add new function to judge the system is Atomic or not
+- kdump-lib: Add the new function to enhance bind mounted judgement
+- Remove duplicate slash in save path
+- dracut-module-setup.sh: change the insecure use of /tmp/*$$* filenames
+
+* Fri Apr 10 2015 Baoquan He <bhe@redhat.com> - 2.0.7-19.1
+- sadump: Support more than 16TB physical memory space.
+
 * Fri Feb 6 2015 Dave Young <dyoung@redhat.com> - 2.0.7-19
 - Fix to 2.0.7-18, forgot to update SOURCE25 addon tarball. 
 

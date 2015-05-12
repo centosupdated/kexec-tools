@@ -13,6 +13,9 @@ conf_file="/etc/kdump.conf"
 SSH_KEY_LOCATION="/root/.ssh/kdump_id_rsa"
 SAVE_PATH=$(grep ^path $conf_file| cut -d' '  -f2)
 [ -z "$SAVE_PATH" ] && SAVE_PATH=$DEFAULT_PATH
+# strip the duplicated "/"
+SAVE_PATH=$(echo $SAVE_PATH | tr -s /)
+
 extra_modules=""
 dracut_args=("--hostonly" "--hostonly-cmdline" "-o" "plymouth dash resume")
 OVERRIDE_RESETTABLE=0
@@ -100,7 +103,7 @@ to_mount() {
     local _dev=$1 _source _target _fstype _options _mntopts _pdev
 
     _source=$(findmnt -k -f -n -r -o SOURCE $_dev)
-    _target=$(findmnt -k -f -n -r -o TARGET $_dev)
+    _target=$(get_mntpoint_from_target $_dev)
     # mount under /sysroot if dump to root disk or mount under
     #/kdumproot/$_target in other cases in 2nd kernel. systemd
     #will be in charge to umount it.
@@ -142,10 +145,6 @@ to_mount() {
     fi
 
     echo "$_pdev $_mntopts"
-}
-
-to_mount_point() {
-    echo $(findmnt -k -f -n -r -o TARGET $1)
 }
 
 is_readonly_mount() {
@@ -201,7 +200,7 @@ mkdir_save_path_ssh()
 #Function: get_fs_size
 #$1=dump target
 get_fs_size() {
-    local _mnt=$(to_mount_point $1)
+    local _mnt=$(get_mntpoint_from_target $1)
     echo -n $(df -P "${_mnt}/$SAVE_PATH"|tail -1|awk '{print $4}')
 }
 
@@ -363,6 +362,17 @@ handle_default_dump_target()
 
     _mntpoint=$(get_mntpoint_from_path $SAVE_PATH)
     _target=$(get_target_from_path $SAVE_PATH)
+
+    if is_atomic && is_bind_mount $_mntpoint; then
+        SAVE_PATH=${SAVE_PATH##"$_mntpoint"}
+        # the real dump path in the 2nd kernel, if the mount point is bind mounted.
+        SAVE_PATH=$(get_bind_mount_directory $_mntpoint)/$SAVE_PATH
+        _mntpoint=$(get_mntpoint_from_target $_target)
+
+        # the absolute path in the 1st kernel
+        SAVE_PATH=$_mntpoint/$SAVE_PATH
+    fi
+
     if [ "$_mntpoint" != "/" ]; then
         SAVE_PATH=${SAVE_PATH##"$_mntpoint"}
         _fstype=$(get_fs_type_from_target $_target)
@@ -534,8 +544,17 @@ do
         if [ "$config_opt" = "nfs" ]; then
             add_dracut_module "nfs"
         fi
+
+        _absolute_save_path=$(make_absolute_save_path $config_val)
+        _mntpoint=$(get_mntpoint_from_path $_absolute_save_path)
+        if is_atomic && is_bind_mount $_mntpoint; then
+            SAVE_PATH=${_absolute_save_path##"$_mntpoint"}
+            # the real dump path in the 2nd kernel, if the mount point is bind mounted.
+            SAVE_PATH=$(get_bind_mount_directory $_mntpoint)/$SAVE_PATH
+        fi
+
         add_mount "$config_val"
-        check_save_path_fs $(make_absolute_save_path $config_val)
+        check_save_path_fs $_absolute_save_path
         check_size fs $config_val
         ;;
     raw)
