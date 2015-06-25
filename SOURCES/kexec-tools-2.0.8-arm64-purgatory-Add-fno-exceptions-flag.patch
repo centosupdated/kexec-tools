@@ -1,0 +1,29 @@
+From 73baa4c3dfe1c9025878b1487d14eaaae96de598 Mon Sep 17 00:00:00 2001
+Message-Id: <73baa4c3dfe1c9025878b1487d14eaaae96de598.1429782551.git.panand@redhat.com>
+From: Pratyush Anand <panand@redhat.com>
+Date: Thu, 23 Apr 2015 15:16:25 +0530
+Subject: [PATCH] arm64: purgatory: Add -fno-exceptions flag
+
+Add -fno-exceptions flag to avoid "machine_apply_elf_rel: ERROR Unknown
+type: 261"
+
+Signed-off-by: Pratyush Anand <panand@redhat.com>
+---
+ purgatory/arch/arm64/Makefile | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/purgatory/arch/arm64/Makefile b/purgatory/arch/arm64/Makefile
+index 636abeab17b2..5d35161fc5f4 100644
+--- a/purgatory/arch/arm64/Makefile
++++ b/purgatory/arch/arm64/Makefile
+@@ -3,6 +3,7 @@ arm64_PURGATORY_EXTRA_CFLAGS = \
+ 	-mcmodel=large \
+ 	-fno-stack-protector \
+ 	-fno-asynchronous-unwind-tables \
++	-fno-exceptions \
+ 	-Wundef \
+ 	-Werror-implicit-function-declaration \
+ 	-Wdeclaration-after-statement \
+-- 
+2.1.0
+

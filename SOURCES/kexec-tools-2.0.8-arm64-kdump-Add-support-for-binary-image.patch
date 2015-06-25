@@ -1,0 +1,70 @@
+From 047240d34ad6080c794386cc0cd3e4f6b321acc8 Mon Sep 17 00:00:00 2001
+Message-Id: <047240d34ad6080c794386cc0cd3e4f6b321acc8.1429703426.git.panand@redhat.com>
+In-Reply-To: <de1db775d6e9b51f014442677863b57b8566c510.1429703426.git.panand@redhat.com>
+References: <de1db775d6e9b51f014442677863b57b8566c510.1429703426.git.panand@redhat.com>
+From: Pratyush Anand <panand@redhat.com>
+Date: Tue, 21 Apr 2015 18:23:38 +0530
+Subject: [PATCH 14/15] arm64: kdump: Add support for binary image
+
+This patch adds support to use binary image ie arch/arm64/boot/Image
+with kdump.
+
+Signed-off-by: Pratyush Anand <panand@redhat.com>
+---
+ kexec/arch/arm64/kexec-image-arm64.c | 24 ++++++++++++++++++------
+ 1 file changed, 18 insertions(+), 6 deletions(-)
+
+diff --git a/kexec/arch/arm64/kexec-image-arm64.c b/kexec/arch/arm64/kexec-image-arm64.c
+index a52ef8ea7309..1f5395bdfabf 100644
+--- a/kexec/arch/arm64/kexec-image-arm64.c
++++ b/kexec/arch/arm64/kexec-image-arm64.c
+@@ -10,6 +10,7 @@
+ #include <libfdt.h>
+ #include <stdlib.h>
+ 
++#include "crashdump-arm64.h"
+ #include "dt-ops.h"
+ #include "image-header.h"
+ #include "kexec-arm64.h"
+@@ -96,13 +97,23 @@ int image_arm64_load(int argc, char **argv, const char *kernel_buf,
+ 
+ 	arm64_mem.page_offset = get_kernel_page_offset();
+ 
+-	result = parse_iomem_single("Kernel code\n", &start, NULL);
++	if (info->kexec_flags & KEXEC_ON_CRASH) {
++		result = load_crashdump_segments(info, &header_option);
+ 
+-	if (result) {
+-		fprintf(stderr, "kexec: Could not get kernel code address.\n");
+-		return -1;
++		if (result) {
++			fprintf(stderr, "kexec: load crashdump segments failed.\n");
++			return -1;
++		}
++		start = crash_reserved_mem.start;
++	} else {
++		result = parse_iomem_single("Kernel code\n", &start, NULL);
++
++		if (result) {
++			fprintf(stderr, "kexec: Could not get kernel code address.\n");
++			return -1;
++		}
++		start -= arm64_mem.text_offset;
+ 	}
+-	start -= arm64_mem.text_offset;
+ 
+ 	/* Add kernel */
+ 	add_segment_phys_virt(info, kernel_buf, kernel_size,
+@@ -111,7 +122,8 @@ int image_arm64_load(int argc, char **argv, const char *kernel_buf,
+ 
+ 	info->entry = (void *)start + arm64_mem.text_offset;
+ 
+-	result = arm64_load_other_segments(info, (unsigned long)info->entry);
++	result = arm64_load_other_segments(info, (unsigned long)info->entry,
++		header_option);
+ 
+ 	if (header_option)
+ 		free(header_option);
+-- 
+2.1.0
+
