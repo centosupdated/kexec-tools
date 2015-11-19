@@ -105,7 +105,7 @@ prepare_cmdline()
 	else
 		cmdline=${KDUMP_COMMANDLINE}
 	fi
-	cmdline=`remove_cmdline_param "$cmdline" crashkernel hugepages hugepagesz`
+	cmdline=`remove_cmdline_param "$cmdline" crashkernel hugepages hugepagesz panic_on_warn`
 
 
 	cmdline="${cmdline} ${KDUMP_COMMANDLINE_APPEND}"
@@ -258,6 +258,8 @@ check_config()
 			;;
 		esac
 	done < $KDUMP_CONFIG_FILE
+
+	check_default_config || return 1
 
 	check_fence_kdump_config || return 1
 
@@ -554,6 +556,14 @@ propagate_ssh_key()
 	fi
 }
 
+show_reserved_mem()
+{
+    local mem=$(cat /sys/kernel/kexec_crash_size)
+    local mem_mb=$(expr $mem / 1024 / 1024)
+
+    echo "Reserved "$mem_mb"MB memory for crash kernel"
+}
+
 is_fadump_capable()
 {
 	# Check if firmware-assisted dump is enabled
@@ -803,6 +813,25 @@ start_dump()
 	return $?
 }
 
+check_default_config()
+{
+	local default_option
+
+	default_option=$(awk '$1 ~ /^default$/ {print $2;}' $KDUMP_CONFIG_FILE)
+	if [ -z "$default_option" ]; then
+		return 0
+	else
+		case "$default_option" in
+		  reboot|halt|poweroff|shell|dump_to_rootfs)
+			return 0
+		  ;;
+		  *)
+			echo $"Usage kdump.conf: default {reboot|halt|poweroff|shell|dump_to_rootfs}"
+			return 1
+		esac
+	fi
+}
+
 start()
 {
 	check_config
@@ -946,8 +975,11 @@ main ()
 	  propagate)
 		propagate_ssh_key
 		;;
+	  showmem)
+		show_reserved_mem
+		;;
 	  *)
-		echo $"Usage: $0 {start|stop|status|restart|propagate}"
+		echo $"Usage: $0 {start|stop|status|restart|propagate|showmem}"
 		exit 1
 	esac
 }

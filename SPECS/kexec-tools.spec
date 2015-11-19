@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.7
-Release: 19%{?dist}.2
+Release: 38%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -20,14 +20,16 @@ Source14: 98-kexec.rules
 Source15: kdump.conf.5
 Source16: kdump.service
 Source18: kdump.sysconfig.s390x
-Source19: eppic_030413.tar.gz
+Source19: eppic_050615.tar.gz
 Source20: kdump-lib.sh
 Source21: kdump-in-cluster-environment.txt
 Source22: supported-kdump-targets.txt
 Source23: kdump-dep-generator.sh
 Source24: kdump-lib-initramfs.sh
-Source25: kdump-anaconda-addon-003-11-g7f70211.tar.gz
+Source25: kdump-anaconda-addon-003-19-gda64a86.tar.gz
 Source26: kdump.sysconfig.ppc64le
+Source27: kdump.sysconfig.aarch64
+Source28: kdumpctl.8
 
 #######################################
 # These are sources for mkdumpramfs
@@ -45,16 +47,14 @@ Requires(post): systemd-units
 Requires(preun): systemd-units
 Requires(postun): systemd-units
 Requires(pre): coreutils sed zlib 
-Requires: dracut >= 033-145
+Requires: dracut >= 033-346
 Requires: dracut-network, ethtool
 BuildRequires: zlib-devel zlib zlib-static elfutils-devel-static glib2-devel bzip2-devel ncurses-devel bison flex lzo-devel snappy-devel
 BuildRequires: pkgconfig intltool gettext 
 BuildRequires: systemd-units
-%ifarch %{ix86} x86_64 ppc64 ia64 ppc s390x ppc64le
+%ifarch %{ix86} x86_64 ppc64 ia64 ppc s390x ppc64le aarch64
 Obsoletes: diskdumputils netdump
 %endif
-
-ExcludeArch: aarch64
 
 
 #START INSERT
@@ -78,6 +78,7 @@ Patch101: kexec-tools-2.0.7-Provide-an-option-to-use-new-kexec-system-call.patch
 Patch301: kexec-tools-2.0.7-kexec-ppc64-disabling-exception-handling-when-buildi.patch
 Patch302: kexec-tools-2.0.7-kexec-ppc64-move-to-device-tree-version-17.patch
 Patch303: kexec-tools-2.0.7-ppc64-kdump-Fix-ELF-header-endianess.patch
+Patch304: kexec-tools-2.0.8-ppc64-erase-unnecessary-segment-info-printing.patch
 
 #
 # Patches 401 through 500 are meant for s390 kexec-tools enablement
@@ -91,6 +92,39 @@ Patch303: kexec-tools-2.0.7-ppc64-kdump-Fix-ELF-header-endianess.patch
 #
 Patch601: kexec-tools-2.0.3-disable-kexec-test.patch
 Patch602: kexec-tools-2.0.7-makedumpfile-sadump-Support-more-than-16TB-physical-memory.patch
+Patch603: kexec-tools-2.0.7-makedumpfile-Support-ARM64.patch
+
+Patch650: kexec-tools-2.0.8-add-aarch64-to-configure.patch
+Patch651: kexec-tools-2.0.8-kexec-Add-common-device-tree-routines.patch
+Patch652: kexec-tools-2.0.8-arm64-Add-arm64-kexec-support.patch
+Patch653: kexec-tools-2.0.8-arm64-Add-support-for-reuse-cmdline-option.patch
+Patch654: kexec-tools-2.0.8-arm64-Add-support-for-kexec-lite-option.patch
+Patch655: kexec-tools-2.0.8-arm64-Kexec-Add-support-for-binary-image.patch
+Patch656: kexec-tools-2.0.8-bugfix-calc-correct-end-address-of-memory-ranges-in-.patch
+Patch657: kexec-tools-2.0.8-arm64-fix-elf-related-header-issues.patch
+Patch658: kexec-tools-2.0.8-arm64-kdump-create-elf-core-header.patch
+Patch659: kexec-tools-2.0.8-arm64-kdump-append-kdump-specific-parameter-to-comma.patch
+Patch660: kexec-tools-2.0.8-arm64-kdump-copy-dtb-file-into-crash-kernel-memory.patch
+Patch661: kexec-tools-2.0.8-arm64-pass-mem-parameter-to-a-crash-dump-kernel.patch
+Patch662: kexec-tools-2.0.8-arm64-clean-up-on-crash-dump.patch
+Patch663: kexec-tools-2.0.8-arm64-remove-restriction-on-the-segments-order.patch
+Patch664: kexec-tools-2.0.8-arm64-kdump-Add-support-for-binary-image.patch
+Patch665: kexec-tools-2.0.8-arm64-wait-for-transmit-completion-before-next-chara.patch
+Patch667: kexec-tools-2.0.8-Don-t-bail-out-if-check_cpu_nodes-fails.patch
+Patch668: kexec-tools-2.0.8-arm64-Add-enable-disable-d-cache-support-for-purgato.patch
+Patch669: kexec-tools-2.0.8-arm64-Pass-RAM-boundary-to-purgatory.patch
+Patch670: kexec-tools-2.0.8-arm64-Enable-disable-D-cache-before-after-sha-verifi.patch
+
+Patch671: kexec-tools-2.0.8-makedumpfile-Make-get_elf64_phdr-get_elf32_phdr-publ.patch
+Patch672: kexec-tools-2.0.8-makedumpfile-Make-the-incomplete-dumpfile-generated-.patch
+Patch673: kexec-tools-2.0.8-makedumpfile-Implementation-of-dealing-with-kdump-co.patch
+Patch674: kexec-tools-2.0.8-makedumpfile-Fix-reassemble_kdump_header.patch
+
+Patch675: kexec-tools-2.0.8-makedumpfile-Add-support-for-splitblock.patch
+Patch676: kexec-tools-2.0.8-makedumpfile-Add-tools-for-reading-and-writing-from-.patch
+Patch677: kexec-tools-2.0.8-makedumpfile-Add-module-of-generating-table.patch
+Patch678: kexec-tools-2.0.8-makedumpfile-Add-module-of-calculating-start_pfn-and.patch
+Patch679: kexec-tools-2.0.8-makedumpfile-Add-support-for-splitblock-size.patch
 
 #
 # Patch 701 through 800 are meant for kdump anaconda addon
@@ -103,7 +137,7 @@ normal or a panic reboot. This package contains the /sbin/kexec
 binary and ancillary utilities that together form the userspace
 component of the kernel's kexec feature.
 
-%ifarch %{ix86} x86_64 ia64 ppc64 s390x ppc64le
+%ifarch %{ix86} x86_64 ia64 ppc64 s390x ppc64le aarch64
 %package eppic
 Requires: %{name} = %{version}-%{release}
 Summary: Additional eppic_makedumpfile.so shared object
@@ -134,8 +168,39 @@ tar -z -x -v -f %{SOURCE25}
 %patch301 -p1
 %patch302 -p1
 %patch303 -p1
+%patch304 -p1
 %patch601 -p1
 %patch602 -p1
+%patch603 -p1
+%patch650 -p1
+%patch651 -p1
+%patch652 -p1
+%patch653 -p1
+%patch654 -p1
+%patch655 -p1
+%patch656 -p1
+%patch657 -p1
+%patch658 -p1
+%patch659 -p1
+%patch660 -p1
+%patch661 -p1
+%patch662 -p1
+%patch663 -p1
+%patch664 -p1
+%patch665 -p1
+%patch667 -p1
+%patch668 -p1
+%patch669 -p1
+%patch670 -p1
+%patch671 -p1
+%patch672 -p1
+%patch673 -p1
+%patch674 -p1
+%patch675 -p1
+%patch676 -p1
+%patch677 -p1
+%patch678 -p1
+%patch679 -p1
 
 
 %ifarch ppc
@@ -143,12 +208,13 @@ tar -z -x -v -f %{SOURCE25}
 %endif
 
 %build
-%ifarch ia64
+%ifarch ia64 aarch64
 # ia64 gcc seems to have a problem adding -fexception -fstack-protect and
-# -param ssp-protect-size, like the %configure macro does
+# -param ssp-protect-size, like the configure macro does
 # while that shouldn't be a problem, and it still builds fine, it results in
 # the kdump kernel hanging on kexec boot.  I don't yet know why, but since those
 # options aren't critical, I'm just overrideing them here for ia64
+# aarch64 does not like -fexception as well, so overwrite it.
 export CFLAGS="-O2 -g -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2"
 %endif
 
@@ -169,7 +235,7 @@ cp %{SOURCE21} .
 cp %{SOURCE22} . 
 
 make
-%ifarch %{ix86} x86_64 ia64 ppc64 s390x ppc64le
+%ifarch %{ix86} x86_64 ia64 ppc64 s390x ppc64le aarch64
 make -C eppic/libeppic
 make -C makedumpfile-1.5.7 LINKTYPE=dynamic USELZO=on USESNAPPY=on
 make -C makedumpfile-1.5.7 LDFLAGS="-I../eppic/libeppic -L../eppic/libeppic" eppic_makedumpfile.so
@@ -200,6 +266,7 @@ install -m 755 %{SOURCE7} $RPM_BUILD_ROOT/sbin/mkdumprd
 install -m 644 %{SOURCE8} $RPM_BUILD_ROOT%{_sysconfdir}/kdump.conf
 install -m 644 kexec/kexec.8 $RPM_BUILD_ROOT%{_mandir}/man8/kexec.8
 install -m 644 %{SOURCE12} $RPM_BUILD_ROOT%{_mandir}/man8/mkdumprd.8
+install -m 644 %{SOURCE28} $RPM_BUILD_ROOT%{_mandir}/man8/kdumpctl.8
 install -m 755 %{SOURCE20} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-lib.sh
 install -m 755 %{SOURCE24} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-lib-initramfs.sh
 %ifnarch s390x
@@ -211,7 +278,7 @@ install -m 644 %{SOURCE15} $RPM_BUILD_ROOT%{_mandir}/man5/kdump.conf.5
 install -m 644 %{SOURCE16} $RPM_BUILD_ROOT%{_unitdir}/kdump.service
 install -m 755 -D %{SOURCE23} $RPM_BUILD_ROOT%{_prefix}/lib/systemd/system-generators/kdump-dep-generator.sh
 
-%ifarch %{ix86} x86_64 ia64 ppc64 s390x ppc64le
+%ifarch %{ix86} x86_64 ia64 ppc64 s390x ppc64le aarch64
 install -m 755 makedumpfile-1.5.7/makedumpfile $RPM_BUILD_ROOT/sbin/makedumpfile
 install -m 644 makedumpfile-1.5.7/makedumpfile.8.gz $RPM_BUILD_ROOT/%{_mandir}/man8/makedumpfile.8.gz
 install -m 644 makedumpfile-1.5.7/makedumpfile.conf.5.gz $RPM_BUILD_ROOT/%{_mandir}/man5/makedumpfile.conf.5.gz
@@ -323,7 +390,7 @@ done
 %{_bindir}/*
 %{_datadir}/kdump
 %{_prefix}/lib/kdump
-%ifarch %{ix86} x86_64 ia64 ppc64 s390x ppc64le
+%ifarch %{ix86} x86_64 ia64 ppc64 s390x ppc64le aarch64
 %{_sysconfdir}/makedumpfile.conf.sample
 %endif
 %config(noreplace,missingok) %{_sysconfdir}/sysconfig/kdump
@@ -344,7 +411,7 @@ done
 %doc kdump-in-cluster-environment.txt
 %doc supported-kdump-targets.txt
 
-%ifarch %{ix86} x86_64 ia64 ppc64 s390x ppc64le
+%ifarch %{ix86} x86_64 ia64 ppc64 s390x ppc64le aarch64
 %files eppic
 %{_libdir}/eppic_makedumpfile.so
 /usr/share/makedumpfile/eppic_scripts/
@@ -352,10 +419,74 @@ done
 
 %files anaconda-addon -f kdump-anaconda-addon.lang
 %{_datadir}/anaconda/addons/com_redhat_kdump
+%{_datadir}/icons/hicolor/scalable/apps/kdump.svg
 %doc
 
 %changelog
-* Tue Apr 21 2015 Baoquan He <bhe@redhat.com> - 2.0.7-19.2
+* Wed Oct 21 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-38
+- pc64/ppc64le: drop cpu online rule in 40-redhat.rules in kdump initramfs
+
+* Fri Sep 18 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-37
+- mkdumprd: install only local i18n files
+
+* Wed Sep 9 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-36
+- Update kdump anaconda addon
+
+* Wed Aug 19 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-35
+- kdumpctl: Add man page for kdumpctl
+
+* Fri Aug 14 2015 Baoquan He <bhe@redhat.com> - 2.0.7-34
+arm64: Overwrite CFLAGS and remove -fno-exceptions from kexec purgatory code
+Fix comment to exclude keyword %configure
+Revert "arm64: move -fno-exceptions from purgatory code to spec file"
+
+* Fri Aug 14 2015 Baoquan He <bhe@redhat.com> - 2.0.7-33
+mkdumprd: Remove ifcfg from dracut's modules
+arm64: move -fno-exceptions from purgatory code to spec file
+module-setup: Choose the first matched gateway in kdump_static_ip
+
+* Fri Aug 7 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-32
+- Enhance Kdump to support ipv6 protocol
+
+* Wed Aug 5 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-31
+- ppc64: Erase unnecessary segment info printing
+- Update kdump addon
+
+* Tue Jul 28 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-30
+- watchdog: load iTCO_wdt early in cmdline hook
+
+* Thu Jul 23 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-29
+- Update kdump addon tarball
+
+* Mon Jul 13 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-28
+- eppic: update to include ARM64 support
+- Update kdump addon icon
+
+* Tue Jul 7 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-27
+- dracut-module-setup: Apply the manual DNS to the 2nd kernel
+- makedumpfile: --split: assign fair I/O workloads in appropriate time
+- makedumpfile: Support producing a consistent dump file even if disk space is insufficient
+- Disable transparent hugepages in second kernel
+
+* Tue Jun 23 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-26
+- kdumpctl: Add the command "kdumpctl showmem" to show the reserved memory
+- Enhance kdump.conf "default" parameters check.
+- Filtered out "noauto" options in 2nd kernel fstab
+- make kdump work when kernel crash after shutdown
+
+* Wed Jun 10 2015 Dave Young <dyoung@redhat.com> - 2.0.7-25
+- Update kdump addon tarball
+
+* Mon May 18 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-24
+- Enhance kdump to support ARM64 arch
+
+* Mon May 18 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-23
+- Fix the date for the changelog
+
+* Mon May 18 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-22
+- remove panic_on_warn from 2nd kernel cmdline
+
+* Tue Apr 21 2015 Baoquan He <bhe@redhat.com> - 2.0.7-21
 - dracut-module-setup: Enhance kdump to support the bind mounted feature in Atomic
 - Fix the warning if the target path is bind mount in Atomic
 - Get the mount point correctly, if the device has several mount point
@@ -363,8 +494,9 @@ done
 - kdump-lib: Add the new function to enhance bind mounted judgement
 - Remove duplicate slash in save path
 - dracut-module-setup.sh: change the insecure use of /tmp/*$$* filenames
+- make kdump saving directory name consistent with RHEL6
 
-* Fri Apr 10 2015 Baoquan He <bhe@redhat.com> - 2.0.7-19.1
+* Thu Apr 09 2015 Baoquan He <bhe@redhat.com> - 2.0.7-20
 - sadump: Support more than 16TB physical memory space.
 
 * Fri Feb 6 2015 Dave Young <dyoung@redhat.com> - 2.0.7-19

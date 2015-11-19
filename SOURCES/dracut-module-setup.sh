@@ -64,29 +64,64 @@ kdump_is_vlan() {
 
 # $1: netdev name
 kdump_setup_dns() {
-    _dnsfile=${initdir}/etc/cmdline.d/42dns.conf
+    local _nameserver _dns
+    local _dnsfile=${initdir}/etc/cmdline.d/42dns.conf
     . /etc/sysconfig/network-scripts/ifcfg-$1
+
     [ -n "$DNS1" ] && echo "nameserver=$DNS1" > "$_dnsfile"
     [ -n "$DNS2" ] && echo "nameserver=$DNS2" >> "$_dnsfile"
+
+    while read content;
+    do
+        _nameserver=$(echo $content | grep ^nameserver)
+        [ -z "$_nameserver" ] && continue
+
+        _dns=$(echo $_nameserver | cut -d' ' -f2)
+        [ -z "$_dns" ] && continue
+
+        if [ ! -f $_dnsfile ] || [ ! $(cat $_dnsfile | grep -q $_dns) ]; then
+            echo "nameserver=$_dns" >> "$_dnsfile"
+        fi
+    done < "/etc/resolv.conf"
 }
 
 #$1: netdev name
 #$2: srcaddr
 #if it use static ip echo it, or echo null
 kdump_static_ip() {
-    local _netmask _gateway
-    local _netdev="$1" _srcaddr="$2"
-    local _ipaddr=$(ip addr show dev $_netdev permanent | \
-                    awk "/ $_srcaddr\/.* $_netdev\$/{print \$2}")
-    if [ -n "$_ipaddr" ]; then
-       _netmask=$(ipcalc -m $_ipaddr | cut -d'=' -f2)
-       _gateway=$(ip route list dev $_netdev | awk '/^default /{print $3}')
-       echo -n "${_srcaddr}::${_gateway}:${_netmask}::"
+    local _netdev="$1" _srcaddr="$2" _ipv6_flag
+    local _netmask _gateway _ipaddr _target _nexthop
+
+    _ipaddr=$(ip addr show dev $_netdev permanent | awk "/ $_srcaddr\/.* /{print \$2}")
+
+    if is_ipv6_address $_srcaddr; then
+        _ipv6_flag="-6"
     fi
 
-    /sbin/ip route show | grep -v default | grep "^[[:digit:]].*via.* $_netdev " |\
-    while read line; do
-        echo $line | awk '{printf("rd.route=%s:%s:%s\n", $1, $3, $5)}'
+    if [ -n "$_ipaddr" ]; then
+        _gateway=$(ip $_ipv6_flag route list dev $_netdev | \
+                awk '/^default /{print $3}' | head -n 1)
+
+        if [ "x" !=  "x"$_ipv6_flag ]; then
+            # _ipaddr="2002::56ff:feb6:56d5/64", _netmask is the number after "/"
+            _netmask=${_ipaddr#*\/}
+            _srcaddr="[$_srcaddr]"
+            _gateway="[$_gateway]"
+        else
+            _netmask=$(ipcalc -m $_ipaddr | cut -d'=' -f2)
+        fi
+        echo -n "${_srcaddr}::${_gateway}:${_netmask}::"
+    fi
+
+    /sbin/ip $_ipv6_flag route show | grep -v default | grep ".*via.* $_netdev " |\
+    while read _route; do
+        _target=`echo $_route | cut -d ' ' -f1`
+        _nexthop=`echo $_route | cut -d ' ' -f3`
+        if [ "x" !=  "x"$_ipv6_flag ]; then
+            _target="[$_target]"
+            _nexthop="[$_nexthop]"
+        fi
+        echo "rd.route=$_target:$_nexthop:$_netdev"
     done >> ${initdir}/etc/cmdline.d/45route-static.conf
 }
 
@@ -261,32 +296,36 @@ kdump_setup_netdev() {
     kdump_setup_dns "$_netdev"
 }
 
+get_ip_route_field()
+{
+    if `echo $1 | grep -q $2`; then
+        echo ${1##*$2} | cut -d ' ' -f1
+    fi
+}
+
 #Function:kdump_install_net
 #$1: config values of net line in kdump.conf
 #$2: srcaddr of network device
 kdump_install_net() {
-    local _server _netdev _srcaddr
+    local _server _netdev _srcaddr _route _serv_tmp
     local config_val="$1"
 
-    _server=`echo $config_val | sed 's/.*@//' | cut -d':' -f1`
+    _server=$(get_remote_host $config_val)
 
-    _need_dns=`echo $_server|grep "[a-zA-Z]"`
-    [ -n "$_need_dns" ] && _server=`getent hosts $_server|cut -d' ' -f1`
+    if is_hostname $_server; then
+        _serv_tmp=`getent ahosts $_server | grep -v : | head -n 1`
+        if [ -z "$_serv_tmp" ]; then
+            _serv_tmp=`getent ahosts $_server | head -n 1`
+        fi
+        _server=`echo $_serv_tmp | cut -d' ' -f1`
+    fi
 
-    _netdev=`/sbin/ip route get to $_server 2>&1`
+    _route=`/sbin/ip -o route get to $_server 2>&1`
     [ $? != 0 ] && echo "Bad kdump location: $config_val" && exit 1
 
     #the field in the ip output changes if we go to another subnet
-    if [ -n "`echo $_netdev | grep via`" ]
-    then
-        # we are going to a different subnet
-        _srcaddr=`echo $_netdev|awk '{print $7}'|head -n 1`
-        _netdev=`echo $_netdev|awk '{print $5;}'|head -n 1`
-    else
-        # we are on the same subnet
-        _srcaddr=`echo $_netdev|awk '{print $5}'|head -n 1`
-        _netdev=`echo $_netdev|awk '{print $3}'|head -n 1`
-    fi
+    _srcaddr=$(get_ip_route_field "$_route" "src")
+    _netdev=$(get_ip_route_field "$_route" "dev")
 
     kdump_setup_netdev "${_netdev}" "${_srcaddr}"
 
@@ -504,10 +543,12 @@ kdump_setup_iscsi_device() {
     kdump_setup_netdev $netdev $srcaddr
 
     # prepare netroot= command line
-    # FIXME: IPV6 addresses require explicit [] around $tgt_ipaddr
     # FIXME: Do we need to parse and set other parameters like protocol, port
     #        iscsi_iface_name, netdev_name, LUN etc.
 
+    if is_ipv6_address $tgt_ipaddr; then
+        tgt_ipaddr="[$tgt_ipaddr]"
+    fi
     netroot_str="netroot=iscsi:${userpwd_str}${userpwd_in_str}@$tgt_ipaddr::::$tgt_name"
 
     [[ -f $netroot_conf ]] || touch $netroot_conf
@@ -628,9 +669,27 @@ kdump_install_random_seed() {
        bs=$poolsize count=1 2> /dev/null
 }
 
+remove_cpu_online_rule() {
+    local file=${initdir}/usr/lib/udev/rules.d/40-redhat.rules
+
+    sed -i '/SUBSYSTEM=="cpu"/d' $file
+}
+
 install() {
+    local arch
+
     kdump_install_conf
     remove_sysctl_conf
+
+    # Onlining secondary cpus breaks kdump completely on KVM on Power hosts
+    # Though we use maxcpus=1 by default but 40-redhat.rules will bring up all
+    # possible cpus by default. (rhbz1270174 rhbz1266322)
+    # Thus before we get the kernel fix and the systemd rule fix let's remove
+    # the cpu online rule in kdump initramfs.
+    arch=$(uname -m)
+    if [[ "$arch" = "ppc64le" ]] || [[ "$arch" = "ppc64" ]]; then
+        remove_cpu_online_rule
+    fi
 
     if is_ssh_dump_target; then
         kdump_install_random_seed
@@ -643,6 +702,7 @@ install() {
     inst "/bin/date" "/bin/date"
     inst "/bin/sync" "/bin/sync"
     inst "/bin/cut" "/bin/cut"
+    inst "/bin/head" "/bin/head"
     inst "/sbin/makedumpfile" "/sbin/makedumpfile"
     inst "/sbin/vmcore-dmesg" "/sbin/vmcore-dmesg"
     inst "/lib/kdump/kdump-lib.sh" "/lib/kdump-lib.sh"
@@ -666,7 +726,8 @@ install() {
 installkernel() {
     wdt=$(lsmod|cut -f1 -d' '|grep "wdt$")
     if [ -n "$wdt" ]; then
-        [ "$wdt" = "iTCO_wdt" ] && instmods lpc_ich
+        [ "$wdt" = "iTCO_wdt" ] && instmods lpc_ich &&
+            echo "rd.driver.pre=lpc_ich,iTCO_wdt " >> ${initdir}/etc/cmdline.d/00-wdt.conf
         instmods $wdt
     fi
 }
