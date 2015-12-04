@@ -126,6 +126,8 @@ Patch677: kexec-tools-2.0.8-makedumpfile-Add-module-of-generating-table.patch
 Patch678: kexec-tools-2.0.8-makedumpfile-Add-module-of-calculating-start_pfn-and.patch
 Patch679: kexec-tools-2.0.8-makedumpfile-Add-support-for-splitblock-size.patch
 
+Patch799: fix-callback-functions-given-to-kexec_iomem_for_each_line.patch
+
 #
 # Patch 701 through 800 are meant for kdump anaconda addon
 #
@@ -202,6 +204,9 @@ tar -z -x -v -f %{SOURCE25}
 %patch678 -p1
 %patch679 -p1
 
+%ifarch i686
+%patch799 -p1
+%endif
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -423,6 +428,9 @@ done
 %doc
 
 %changelog
+* Fri Dec  4 2015 Johnny Hughes <johnny@centos.org> - 2.0.7-38
+- add patch 799 for i686 arch
+
 * Wed Oct 21 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-38
 - pc64/ppc64le: drop cpu online rule in 40-redhat.rules in kdump initramfs
 
