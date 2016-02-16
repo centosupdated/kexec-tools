@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.7
-Release: 38%{?dist}
+Release: 38%{?dist}.1
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -125,6 +125,8 @@ Patch676: kexec-tools-2.0.8-makedumpfile-Add-tools-for-reading-and-writing-from-
 Patch677: kexec-tools-2.0.8-makedumpfile-Add-module-of-generating-table.patch
 Patch678: kexec-tools-2.0.8-makedumpfile-Add-module-of-calculating-start_pfn-and.patch
 Patch679: kexec-tools-2.0.8-makedumpfile-Add-support-for-splitblock-size.patch
+Patch680: kexec-tools-2.0.8-makedumpfile-sadump-Change-bit-order.patch
+Patch681: kexec-tools-2.0.8-makedumpfile-sadump-Perform-explicit-zero-page-filterin.patch
 
 #
 # Patch 701 through 800 are meant for kdump anaconda addon
@@ -201,6 +203,8 @@ tar -z -x -v -f %{SOURCE25}
 %patch677 -p1
 %patch678 -p1
 %patch679 -p1
+%patch680 -p1
+%patch681 -p1
 
 
 %ifarch ppc
@@ -423,6 +427,9 @@ done
 %doc
 
 %changelog
+* Fri Jan 15 2016 Minfei Huang <mhuang@redhat.com> - 2.0.7-38.1
+- Makedumpfile: Fix to copy some parts of memory in sadump vmcore formats
+
 * Wed Oct 21 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-38
 - pc64/ppc64le: drop cpu online rule in 40-redhat.rules in kdump initramfs
 
