@@ -210,7 +210,7 @@ tar -z -x -v -f %{SOURCE25}
 
 %ifarch i686
 %patch799 -p1
-+%endif
+%endif
 
 %ifarch ppc
 %define archdef ARCH=ppc
