@@ -132,6 +132,8 @@ Patch681: kexec-tools-2.0.8-makedumpfile-sadump-Perform-explicit-zero-page-filte
 # Patch 701 through 800 are meant for kdump anaconda addon
 #
 
+Patch799: fix-callback-functions-given-to-kexec_iomem_for_each_line.patch
+
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
 kernel to boot using the kernel's kexec feature either on a
@@ -206,6 +208,9 @@ tar -z -x -v -f %{SOURCE25}
 %patch680 -p1
 %patch681 -p1
 
+%ifarch i686
+%patch799 -p1
++%endif
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -427,6 +432,9 @@ done
 %doc
 
 %changelog
+* Tue Feb 16 2016 Johnny Hughes <johnny@centos.org>  - 2.0.7-38.1
+- Roll in i686 Mods
+
 * Fri Jan 15 2016 Minfei Huang <mhuang@redhat.com> - 2.0.7-38.1
 - Makedumpfile: Fix to copy some parts of memory in sadump vmcore formats
 
