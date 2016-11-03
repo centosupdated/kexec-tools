@@ -14,6 +14,7 @@ FADUMP_ENABLED_SYS_NODE="/sys/kernel/fadump_enabled"
 FADUMP_REGISTER_SYS_NODE="/sys/kernel/fadump_registered"
 #kdump shall be the default dump mode
 DEFAULT_DUMP_MODE="kdump"
+image_time=0
 
 . /lib/kdump/kdump-lib.sh
 
@@ -105,7 +106,7 @@ prepare_cmdline()
 	else
 		cmdline=${KDUMP_COMMANDLINE}
 	fi
-	cmdline=`remove_cmdline_param "$cmdline" crashkernel hugepages hugepagesz panic_on_warn`
+	cmdline=`remove_cmdline_param "$cmdline" crashkernel hugepages hugepagesz panic_on_warn slub_debug`
 
 
 	cmdline="${cmdline} ${KDUMP_COMMANDLINE_APPEND}"
@@ -230,9 +231,15 @@ check_config()
 {
 	local nr
 
-	nr=$(awk 'BEGIN{cnt=0} /^raw|^ssh[[:blank:]]|^nfs|^ext[234]|^xfs|^btrfs|^minix/{cnt++} END{print cnt}' $KDUMP_CONFIG_FILE)
+	nr=$(awk 'BEGIN{cnt=0} /^raw|^ssh[[:blank:]]|^nfs|^ext[234]|^xfs|^btrfs|^minix|^dracut_args .*\-\-mount/{cnt++} END{print cnt}' $KDUMP_CONFIG_FILE)
 	[ $nr -gt 1 ] && {
 		echo "More than one dump targets specified."
+		return 1
+	}
+
+	nr=$(grep "^dracut_args .*\-\-mount" $KDUMP_CONFIG_FILE | grep -o "\-\-mount" | wc -l)
+	[ $nr -gt 1 ] && {
+		echo "Multiple mount targets specified in one \"dracut_args\"."
 		return 1
 	}
 
@@ -270,7 +277,6 @@ check_config()
 # return list of modified file for fence_kdump modified in Pacemaker cluster
 get_pcs_cluster_modified_files()
 {
-	local image_time=$1
 	local time_stamp
 	local modified_files
 
@@ -322,10 +328,180 @@ setup_target_initrd()
 	fi
 }
 
+check_files_modified()
+{
+	local modified_files=""
+
+	#also rebuild when Pacemaker cluster conf is changed and fence kdump is enabled.
+	modified_files=$(get_pcs_cluster_modified_files)
+
+	EXTRA_BINS=`grep ^kdump_post $KDUMP_CONFIG_FILE | cut -d\  -f2`
+	CHECK_FILES=`grep ^kdump_pre $KDUMP_CONFIG_FILE | cut -d\  -f2`
+	EXTRA_BINS="$EXTRA_BINS $CHECK_FILES"
+	CHECK_FILES=`grep ^extra_bins $KDUMP_CONFIG_FILE | cut -d\  -f2-`
+	EXTRA_BINS="$EXTRA_BINS $CHECK_FILES"
+	files="$KDUMP_CONFIG_FILE $kdump_kernel $EXTRA_BINS /etc/fstab"
+
+	check_exist "$files" && check_executable "$EXTRA_BINS"
+	[ $? -ne 0 ] && return 2
+
+	for file in $files; do
+		time_stamp=`stat -c "%Y" $file`
+		if [ "$time_stamp" -gt "$image_time" ]; then
+			modified_files="$modified_files $file"
+		fi
+	done
+	if [ -n "$modified_files" ]; then
+		echo "Detected change(s) in the following file(s):"
+		echo -n "  "; echo "$modified_files" | sed 's/\s/\n  /g'
+		return 1
+	fi
+
+	return 0
+}
+
+check_dump_fs_modified()
+{
+	local _old_dev _old_mntpoint _old_fstype
+	local _new_dev _new_mntpoint _new_fstype
+	local _target _path _dracut_args
+
+	# No need to check in case of mount target specified via "dracut_args".
+	if is_mount_in_dracut_args; then
+		return 0
+	fi
+
+	# No need to check in case of raw target.
+	# Currently we do not check also if ssh/nfs target is specified
+	if is_ssh_dump_target || is_nfs_dump_target || is_raw_dump_target; then
+		return 0
+	fi
+
+	_target=$(get_user_configured_dump_disk)
+
+	if [[ -n "$_target" ]]; then
+		_target=$(to_dev_name $_target)
+		_new_fstype=$(blkid $_target | awk -F"TYPE=" '{print $2}' | cut -d '"' -f 2)
+	else
+		_path=$(get_save_path)
+		set -- $(df -T $_path 2>/dev/null | tail -1 | awk '{ print $1, $2}')
+		_target=$(to_dev_name $1)
+		_new_fstype=$2
+		if [[ -z "$_target" || -z "$_new_fstype" ]];then
+			echo "Dump path $_path does not exist"
+			return 2
+		fi
+	fi
+
+	if [[ $(expr substr $_new_fstype 1 3) = "nfs" ]];then
+		_new_dev=$_target
+	else
+		_new_dev=$(kdump_get_persistent_dev $_target $_new_fstype)
+		if ! findmnt $_target >/dev/null; then
+			echo "Dump target $_target is probably not mounted."
+			return 2
+		fi
+	fi
+
+        if ! findmnt $_target >/dev/null; then
+            echo "Dump target $_target is probably not mounted."
+	    return 2
+        fi
+	_new_mntpoint="/kdumproot/$(get_mntpoint_from_target $_target)"
+
+	_dracut_args=$(lsinitrd $TARGET_INITRD | grep "^Arguments:" | head -1)
+	if [[ -z "$_dracut_args" ]];then
+		echo "Warning: No dracut arguments found in initrd"
+		return 0
+	fi
+
+	# if --mount argument present then match old and new target, mount
+	# point and file system. If any of them mismatches then rebuild
+	echo $_dracut_args | grep "\-\-mount" &> /dev/null
+	if [[ $? -eq 0 ]];then
+		set -- $(echo $_dracut_args | awk -F "--mount '" '{print $2}' | cut -d' ' -f1,2,3)
+		_old_dev=$1
+		_old_mntpoint=$2
+		_old_fstype=$3
+		[[ $_new_dev = $_old_dev && $_new_mntpoint = $_old_mntpoint && $_new_fstype = $_old_fstype ]] && return 0
+	# otherwise rebuild if target device is not a root device
+	else
+		[[ "$_target" = "$(get_root_fs_device)" ]] && return 0
+	fi
+
+	echo "Detected change in File System"
+	return 1
+}
+
+check_wdt_modified()
+{
+	is_wdt_mod_omitted
+	[[ $? -eq 0 ]] && return 0
+	[[ -d /sys/class/watchdog/ ]] || return 0
+
+	for dir in /sys/class/watchdog/*; do
+		[[ -d "$dir" ]] || continue
+		[[ -f "$dir/state" ]] || continue
+		wdtdrv=$(< "$dir/device/modalias")
+		wdtdrv=$(modinfo $wdtdrv | grep filename | awk -F"kernel/" '{print $2}')
+		active=$(< "$dir/state")
+		# rebuild when:
+		# module for this watchdog is not found and watchdog is active
+		# module for this watchdog is found and watchdog is inactive
+		lsinitrd $TARGET_INITRD | grep $wdtdrv &> /dev/null
+		if [ $? -ne 0 ]; then
+			[[ "$active" =  "active" ]] && return 1
+		else
+			[[ "$active" =  "inactive" ]] && return 1
+		fi
+	done
+
+	# check if watchdog kernel module unloaded.
+	loaded_mods=$(lsinitrd $TARGET_INITRD -f etc/cmdline.d/00-watchdog.conf)
+	[[ -n $loaded_mods ]] && loaded_mods=$(echo $loaded_mods | awk -F"rd.driver.pre=" '{print $2}' | sed "s/,/ /g")
+	for mod in $loaded_mods ; do
+	       lsmod | grep $mod &> /dev/null
+	       [[ $? != 0 ]] && return 1
+        done
+
+	return 0
+}
+
+# returns 0 if system is not modified
+# returns 1 if system is modified
+# returns 2 if system modification is invalid
+check_system_modified()
+{
+	local ret
+
+	[[ -f $TARGET_INITRD ]] || return 1
+
+	check_files_modified
+	ret=$?
+	if [ $ret -ne 0 ]; then
+		return $ret
+	fi
+
+	check_dump_fs_modified
+	ret=$?
+	if [ $ret -ne 0 ]; then
+		return $ret
+	fi
+
+	check_wdt_modified
+	if [ $? -ne 0 ]; then
+		echo "Detected change in watchdog state"
+		return 1
+	fi
+
+	return 0
+}
+
 check_rebuild()
 {
-	local extra_modules modified_files=""
+	local extra_modules
 	local _force_rebuild force_rebuild="0"
+	local ret system_modified="0"
 	local initramfs_has_fadump
 
 	check_boot_dir
@@ -359,8 +535,6 @@ check_rebuild()
 	#since last build of the image file
 	if [ -f $TARGET_INITRD ]; then
 		image_time=`stat -c "%Y" $TARGET_INITRD 2>/dev/null`
-	else
-		image_time=0
 	fi
 
 	#also rebuild when Pacemaker cluster conf is changed and fence kdump is enabled.
@@ -383,6 +557,14 @@ check_rebuild()
 		fi
 	done
 
+	check_system_modified
+	ret=$?
+	if [ $ret -eq 2 ]; then
+		return 1
+	elif [ $ret -eq 1 ];then
+		system_modified="1"
+	fi
+
 	#check if target initrd has fadump support
 	if [ "$DEFAULT_DUMP_MODE" = "fadump" ] && [ -f "$TARGET_INITRD" ]; then
 		initramfs_has_fadump=`lsinitrd -m $TARGET_INITRD | grep ^kdumpbase$ | wc -l`
@@ -394,11 +576,15 @@ check_rebuild()
 		echo "$TARGET_INITRD has no fadump support"
 	elif [ "$force_rebuild" != "0" ]; then
 		echo -n "Force rebuild $TARGET_INITRD"; echo
-	elif [ -n "$modified_files" ]; then
-		echo "Detected change(s) in the following file(s):"
-		echo -n "  "; echo "$modified_files" | sed 's/\s/\n  /g'
+	elif [ "$system_modified" != "0" ]; then
+		:
 	else
 		return 0
+	fi
+
+	if [[ ! -w "$KDUMP_BOOTDIR" ]];then
+		echo "$KDUMP_BOOTDIR does not have write permission. Can not rebuild $TARGET_INITRD"
+		return 1
 	fi
 
 	echo "Rebuilding $TARGET_INITRD"

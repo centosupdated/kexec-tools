@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.7
-Release: 38%{?dist}.1
+Release: 50%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -13,7 +13,7 @@ Source5: kdump.sysconfig.ppc64
 Source6: kdump.sysconfig.ia64
 Source7: mkdumprd
 Source8: kdump.conf
-Source9: http://downloads.sourceforge.net/project/makedumpfile/makedumpfile/1.5.7/makedumpfile-1.5.7.tar.gz
+Source9: http://downloads.sourceforge.net/project/makedumpfile/makedumpfile/1.6.0/makedumpfile-1.6.0.tar.gz
 Source10: kexec-kdump-howto.txt
 Source12: mkdumprd.8
 Source14: 98-kexec.rules
@@ -26,7 +26,7 @@ Source21: kdump-in-cluster-environment.txt
 Source22: supported-kdump-targets.txt
 Source23: kdump-dep-generator.sh
 Source24: kdump-lib-initramfs.sh
-Source25: kdump-anaconda-addon-003-19-gda64a86.tar.gz
+Source25: kdump-anaconda-addon-003-21-g69da0f8.tar.gz
 Source26: kdump.sysconfig.ppc64le
 Source27: kdump.sysconfig.aarch64
 Source28: kdumpctl.8
@@ -47,8 +47,9 @@ Requires(post): systemd-units
 Requires(preun): systemd-units
 Requires(postun): systemd-units
 Requires(pre): coreutils sed zlib 
-Requires: dracut >= 033-346
-Requires: dracut-network, ethtool
+Requires: dracut >= 033-449
+Requires: dracut-network >= 033-449
+Requires: ethtool
 BuildRequires: zlib-devel zlib zlib-static elfutils-devel-static glib2-devel bzip2-devel ncurses-devel bison flex lzo-devel snappy-devel
 BuildRequires: pkgconfig intltool gettext 
 BuildRequires: systemd-units
@@ -62,11 +63,14 @@ Obsoletes: diskdumputils netdump
 #
 # Patches 0 through 100 are meant for x86 kexec-tools enablement
 #
+Patch0: kexec-tools-2.0.7-Add-persistent-memory-support.patch
 
 #
 # Patches 101 through 200 are meant for x86_64 kexec-tools enablement
 #
 Patch101: kexec-tools-2.0.7-Provide-an-option-to-use-new-kexec-system-call.patch
+Patch102: kexec-tools-2.0.7-makedumpfile-sadump-fix-segmentation-fault-on-sadump-re.patch
+Patch103: kexec-tools-2.0.7-makedumpfile-sadump-fix-wrong-progress-report-on-sadump.patch
 
 #
 # Patches 201 through 300 are meant for ia64 kexec-tools enablement
@@ -79,6 +83,9 @@ Patch301: kexec-tools-2.0.7-kexec-ppc64-disabling-exception-handling-when-buildi
 Patch302: kexec-tools-2.0.7-kexec-ppc64-move-to-device-tree-version-17.patch
 Patch303: kexec-tools-2.0.7-ppc64-kdump-Fix-ELF-header-endianess.patch
 Patch304: kexec-tools-2.0.8-ppc64-erase-unnecessary-segment-info-printing.patch
+# patch305 depends on generic patch patch680 thus patch 680 should be applied
+# before patch305
+Patch305: kexec-tools-2.0.8-ppc64-add-arch-option-dt-no-old-root.patch
 
 #
 # Patches 401 through 500 are meant for s390 kexec-tools enablement
@@ -91,8 +98,6 @@ Patch304: kexec-tools-2.0.8-ppc64-erase-unnecessary-segment-info-printing.patch
 # Patches 601 onward are generic patches
 #
 Patch601: kexec-tools-2.0.3-disable-kexec-test.patch
-Patch602: kexec-tools-2.0.7-makedumpfile-sadump-Support-more-than-16TB-physical-memory.patch
-Patch603: kexec-tools-2.0.7-makedumpfile-Support-ARM64.patch
 
 Patch650: kexec-tools-2.0.8-add-aarch64-to-configure.patch
 Patch651: kexec-tools-2.0.8-kexec-Add-common-device-tree-routines.patch
@@ -114,20 +119,10 @@ Patch667: kexec-tools-2.0.8-Don-t-bail-out-if-check_cpu_nodes-fails.patch
 Patch668: kexec-tools-2.0.8-arm64-Add-enable-disable-d-cache-support-for-purgato.patch
 Patch669: kexec-tools-2.0.8-arm64-Pass-RAM-boundary-to-purgatory.patch
 Patch670: kexec-tools-2.0.8-arm64-Enable-disable-D-cache-before-after-sha-verifi.patch
+Patch671: kexec-tools-2.0.8-arm64-prefer-reading-memory-ranges-from-iomem-over-f.patch
 
-Patch671: kexec-tools-2.0.8-makedumpfile-Make-get_elf64_phdr-get_elf32_phdr-publ.patch
-Patch672: kexec-tools-2.0.8-makedumpfile-Make-the-incomplete-dumpfile-generated-.patch
-Patch673: kexec-tools-2.0.8-makedumpfile-Implementation-of-dealing-with-kdump-co.patch
-Patch674: kexec-tools-2.0.8-makedumpfile-Fix-reassemble_kdump_header.patch
 
-Patch675: kexec-tools-2.0.8-makedumpfile-Add-support-for-splitblock.patch
-Patch676: kexec-tools-2.0.8-makedumpfile-Add-tools-for-reading-and-writing-from-.patch
-Patch677: kexec-tools-2.0.8-makedumpfile-Add-module-of-generating-table.patch
-Patch678: kexec-tools-2.0.8-makedumpfile-Add-module-of-calculating-start_pfn-and.patch
-Patch679: kexec-tools-2.0.8-makedumpfile-Add-support-for-splitblock-size.patch
-Patch680: kexec-tools-2.0.8-makedumpfile-sadump-Change-bit-order.patch
-Patch681: kexec-tools-2.0.8-makedumpfile-sadump-Perform-explicit-zero-page-filterin.patch
-
+Patch680: kexec-tools-2.0.8-fs2dt.c-move-copy-old-root-param-as-a-new-function.patch
 #
 # Patch 701 through 800 are meant for kdump anaconda addon
 #
@@ -166,14 +161,15 @@ tar -z -x -v -f %{SOURCE19}
 tar -z -x -v -f %{SOURCE25}
 
 
+%patch0 -p1
 %patch101 -p1
+%patch102 -p1
+%patch103 -p1
 %patch301 -p1
 %patch302 -p1
 %patch303 -p1
 %patch304 -p1
 %patch601 -p1
-%patch602 -p1
-%patch603 -p1
 %patch650 -p1
 %patch651 -p1
 %patch652 -p1
@@ -195,16 +191,8 @@ tar -z -x -v -f %{SOURCE25}
 %patch669 -p1
 %patch670 -p1
 %patch671 -p1
-%patch672 -p1
-%patch673 -p1
-%patch674 -p1
-%patch675 -p1
-%patch676 -p1
-%patch677 -p1
-%patch678 -p1
-%patch679 -p1
 %patch680 -p1
-%patch681 -p1
+%patch305 -p1
 
 
 %ifarch ppc
@@ -241,8 +229,8 @@ cp %{SOURCE22} .
 make
 %ifarch %{ix86} x86_64 ia64 ppc64 s390x ppc64le aarch64
 make -C eppic/libeppic
-make -C makedumpfile-1.5.7 LINKTYPE=dynamic USELZO=on USESNAPPY=on
-make -C makedumpfile-1.5.7 LDFLAGS="-I../eppic/libeppic -L../eppic/libeppic" eppic_makedumpfile.so
+make -C makedumpfile-1.6.0 LINKTYPE=dynamic USELZO=on USESNAPPY=on
+make -C makedumpfile-1.6.0 LDFLAGS="-I../eppic/libeppic -L../eppic/libeppic" eppic_makedumpfile.so
 %endif
 make -C kdump-anaconda-addon/po
 
@@ -283,13 +271,13 @@ install -m 644 %{SOURCE16} $RPM_BUILD_ROOT%{_unitdir}/kdump.service
 install -m 755 -D %{SOURCE23} $RPM_BUILD_ROOT%{_prefix}/lib/systemd/system-generators/kdump-dep-generator.sh
 
 %ifarch %{ix86} x86_64 ia64 ppc64 s390x ppc64le aarch64
-install -m 755 makedumpfile-1.5.7/makedumpfile $RPM_BUILD_ROOT/sbin/makedumpfile
-install -m 644 makedumpfile-1.5.7/makedumpfile.8.gz $RPM_BUILD_ROOT/%{_mandir}/man8/makedumpfile.8.gz
-install -m 644 makedumpfile-1.5.7/makedumpfile.conf.5.gz $RPM_BUILD_ROOT/%{_mandir}/man5/makedumpfile.conf.5.gz
-install -m 644 makedumpfile-1.5.7/makedumpfile.conf $RPM_BUILD_ROOT/%{_sysconfdir}/makedumpfile.conf.sample
-install -m 755 makedumpfile-1.5.7/eppic_makedumpfile.so $RPM_BUILD_ROOT/%{_libdir}/eppic_makedumpfile.so
+install -m 755 makedumpfile-1.6.0/makedumpfile $RPM_BUILD_ROOT/sbin/makedumpfile
+install -m 644 makedumpfile-1.6.0/makedumpfile.8.gz $RPM_BUILD_ROOT/%{_mandir}/man8/makedumpfile.8.gz
+install -m 644 makedumpfile-1.6.0/makedumpfile.conf.5.gz $RPM_BUILD_ROOT/%{_mandir}/man5/makedumpfile.conf.5.gz
+install -m 644 makedumpfile-1.6.0/makedumpfile.conf $RPM_BUILD_ROOT/%{_sysconfdir}/makedumpfile.conf.sample
+install -m 755 makedumpfile-1.6.0/eppic_makedumpfile.so $RPM_BUILD_ROOT/%{_libdir}/eppic_makedumpfile.so
 mkdir -p $RPM_BUILD_ROOT/usr/share/makedumpfile/eppic_scripts/
-install -m 644 makedumpfile-1.5.7/eppic_scripts/* $RPM_BUILD_ROOT/usr/share/makedumpfile/eppic_scripts/
+install -m 644 makedumpfile-1.6.0/eppic_scripts/* $RPM_BUILD_ROOT/usr/share/makedumpfile/eppic_scripts/
 %endif
 make -C kdump-anaconda-addon install DESTDIR=$RPM_BUILD_ROOT
 %find_lang kdump-anaconda-addon
@@ -427,8 +415,67 @@ done
 %doc
 
 %changelog
-* Fri Jan 15 2016 Minfei Huang <mhuang@redhat.com> - 2.0.7-38.1
-- Makedumpfile: Fix to copy some parts of memory in sadump vmcore formats
+* Mon Sep 05 2016 Baoquan He <bhe@redhat.com> - 2.0.7-50
+- spec: Update to add dependency on dracut-network version >= 033-449
+- mkdumprd: Do not add "nfs" dracut module explicitly
+- kexec-kdump-howto: Add doc about the special mount information via "dracut_args"
+- Support special mount information via "dracut_args"
+
+* Wed Aug 17 2016 Baoquan He <bhe@redhat.com> - 2.0.7-49
+- fa9c082 kexec: Remedy the incomplete fix about persistent memory back porting
+
+* Wed Jul 27 2016 Baoquan He <bhe@redhat.com> - 2.0.7-48
+- arm64: prefer reading memory ranges from iomem over fdt
+
+* Mon Jul 25 2016 Baoquan He <bhe@redhat.com> - 2.0.7-47
+- spec: Update to add dependency on dracut version >= 033-449
+- watchdog: do not add watchdog module in rd.driver.pre now
+- howto: Notes on watchdog module handling
+- kdumpctl: force rebuild in case of watchdog state change
+- mkdumprd: Add dracut watchdog module as default option
+
+
+* Mon Jul 25 2016 Baoquan He <bhe@redhat.com> - 2.0.7-46
+- kexec-kdump-howto:Add introduction of parallel dumping
+
+* Wed Jul 20 2016 Baoquan He <bhe@redhat.com> - 2.0.7-45
+- kdump.conf man page fixes
+- kdump.conf comments fixes
+- Add persistent memory support
+- module-setup: Don't handle iBFT in kdump
+
+* Fri Jul 08 2016 Baoquan He <bhe@redhat.com> - 2.0.7-44
+- Update kdump anaconda addon
+- kdumpctl: Do not rebuild initramfs when $KDUMP_BOOTDIR is read only
+- get_persistent_dev(): fix name contention with dracut's similar function
+
+* Mon Jul 04 2016 Baoquan He <bhe@redhat.com> - 2.0.7-43
+- kexec/sadump: Back port two patches to fix regression bug of makedumpfile 1.6.0
+- Makedumpfile: Rebase to 1.6.0
+
+* Fri Jun 17 2016 Baoquan He <bhe@redhat.com> - 2.0.7-42
+- module-setup: Use get_ifcfg_filename() to get the proper ifcfg file
+- kdump-lib: Add get_ifcfg_filename() to get the proper ifcfg file
+- doc: add nfs to supported filesystems list
+
+* Sun Jun 12 2016 Baoquan He <bhe@redhat.com> - 2.0.7-41
+- Update kdump anaconda addon
+
+* Mon Jun 06 2016 Baoquan He <bhe@redhat.com> - 2.0.7-40
+- kdumpctl: force rebuild in case of file system is modified
+- mkdumprd: move to_dev_name() & get_persistent_dev() to kdump-lib.sh
+- kdumpctl: Move file modification check logic in check_system_modified()
+- kdumpctl: force rebuild in case of dynamic system modification
+- mkdumprd: do not lookup in by-uuid dirs for raw device's persistent name
+
+* Thu May 19 2016 Baoquan He <bhe@redhat.com> - 2.0.7-39
+- Remove duplicate prefix path ${initdir}
+- Document declaration to support iSCSI HBA (ALL OFFLOAD)
+- kdump.init: fix a typo
+- rpm spec: add two patches to fix ppc64 kexec boot issue
+- kexec-tools ppc64: add arch option --dt-no-old-root
+- kexec-tools fs2dt.c: move copy old root param as a new function
+- kdumpctl: Remove slub_debug from cmdline
 
 * Wed Oct 21 2015 Minfei Huang <mhuang@redhat.com> - 2.0.7-38
 - pc64/ppc64le: drop cpu online rule in 40-redhat.rules in kdump initramfs

@@ -41,6 +41,7 @@ storage:
         software RAID (mdraid)
         hardware RAID (cciss, hpsa, megaraid_sas, mpt2sas, aacraid)
         SCSI/SATA disks
+        iSCSI HBA (all offload)
 
 network:
         Hardware using kernel modules: (tg3, igb, ixgbe, sfc, e1000e, bna,
@@ -62,6 +63,7 @@ filesystem:
         ext[234]
         btrfs
         xfs
+        nfs
 
 firmware:
         BIOS
@@ -76,7 +78,8 @@ Unsupported Dump targets
 storage:
         BIOS RAID
         Thin provisioning volume
-        hardware iSCSI
+        Software iSCSI with iBFT (bnx2i, cxgb3i, cxgb4i)
+        Software iSCSI with hybrid (be2iscsi)
         FCoE
         legacy IDE
         glusterfs
