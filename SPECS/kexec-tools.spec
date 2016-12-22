@@ -127,6 +127,9 @@ Patch680: kexec-tools-2.0.8-fs2dt.c-move-copy-old-root-param-as-a-new-function.p
 # Patch 701 through 800 are meant for kdump anaconda addon
 #
 
+#CentOS patch for i686
+Patch799: fix-callback-functions-given-to-kexec_iomem_for_each_line.patch
+
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
 kernel to boot using the kernel's kexec feature either on a
@@ -194,6 +197,9 @@ tar -z -x -v -f %{SOURCE25}
 %patch680 -p1
 %patch305 -p1
 
+%ifarch i686
+%patch799 -p1
+%endif
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -415,6 +421,9 @@ done
 %doc
 
 %changelog
+* Thu Dec 22 2016 Johnny Hughes <johnny@centos.org> - 2.0.7-50
+- Roll in i686 Mods
+
 * Mon Sep 05 2016 Baoquan He <bhe@redhat.com> - 2.0.7-50
 - spec: Update to add dependency on dracut-network version >= 033-449
 - mkdumprd: Do not add "nfs" dracut module explicitly
