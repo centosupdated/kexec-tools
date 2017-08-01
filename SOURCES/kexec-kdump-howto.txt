@@ -91,6 +91,27 @@ This line tells kexec to reserve 64M of ram if the system contains between
 512M and 2G of physical memory.  If the system contains 2G or more of physical
 memory, 128M should be reserved.
 
+You can also use the default crashkernel=auto to let kernel set the
+crashkernel size.
+
+crashkernel=auto indicates a best effort estimation for usual use cases,
+however one still needs do a test to ensure that the kernel reserved
+memory size is enough.
+
+NOTE:
+When a debug variant kernel is used as the capture kernel and the
+primary kernel was booted with 'crashkernel=auto' set in the bootargs,
+the capture kernel boot can fail.
+
+A debug variant kernel usually is the same stable kernel with some
+debug options enabled which uses much more memory in the kdump kernel.
+Thus when you use 'crashkernel=auto', kdump kernel will likely run out
+of memory.
+
+So it is not advisable to use a debug variant kernel as the capture
+kernel when primary kernel is booted with 'crashkernel=auto' set in
+bootargs.
+
 After making said changes, reboot your system, so that the X MB of memory is
 left untouched by the normal system, reserved for the capture kernel. Take note
 that the output of 'free -m' will show X MB less memory than without this

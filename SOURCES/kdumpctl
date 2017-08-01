@@ -1,4 +1,4 @@
-#! /bin/sh
+#!/bin/bash
 KEXEC=/sbin/kexec
 
 KDUMP_KERNELVER=""
@@ -8,7 +8,10 @@ KDUMP_CONFIG_FILE="/etc/kdump.conf"
 MKDUMPRD="/sbin/mkdumprd -f"
 SAVE_PATH=/var/crash
 SSH_KEY_LOCATION="/root/.ssh/kdump_id_rsa"
+INITRD_CHECKSUM_LOCATION="/boot/.fadump_initrd_checksum"
 DUMP_TARGET=""
+DEFAULT_INITRD=""
+DEFAULT_INITRD_BAK=""
 TARGET_INITRD=""
 FADUMP_ENABLED_SYS_NODE="/sys/kernel/fadump_enabled"
 FADUMP_REGISTER_SYS_NODE="/sys/kernel/fadump_registered"
@@ -19,6 +22,9 @@ image_time=0
 . /lib/kdump/kdump-lib.sh
 
 standard_kexec_args="-p"
+
+# Some default values in case /etc/sysconfig/kdump doesn't include
+KDUMP_COMMANDLINE_REMOVE="hugepages hugepagesz slub_debug"
 
 if [ -f /etc/sysconfig/kdump ]; then
 	. /etc/sysconfig/kdump
@@ -106,8 +112,10 @@ prepare_cmdline()
 	else
 		cmdline=${KDUMP_COMMANDLINE}
 	fi
-	cmdline=`remove_cmdline_param "$cmdline" crashkernel hugepages hugepagesz panic_on_warn slub_debug`
-
+	# These params should always be removed
+	cmdline=`remove_cmdline_param "$cmdline" crashkernel panic_on_warn`
+	# These params can be removed configurably
+	cmdline=`remove_cmdline_param "$cmdline" ${KDUMP_COMMANDLINE_REMOVE}`
 
 	cmdline="${cmdline} ${KDUMP_COMMANDLINE_APPEND}"
 
@@ -148,9 +156,6 @@ save_core()
 rebuild_fadump_initrd()
 {
 	local target_initrd_tmp
-
-	# backup fadump initrd for reference before replacing it
-	backup_initrd
 
 	# this file tells the initrd is fadump enabled
 	touch /tmp/fadump.initramfs
@@ -215,15 +220,43 @@ check_executable()
 	done
 }
 
-backup_initrd()
+backup_default_initrd()
 {
-	local target_initrd_bak
+	if [ ! -f "$DEFAULT_INITRD" ]; then
+		return
+	fi
 
-	# Check if backup initrd is already present.
-	target_initrd_bak="$TARGET_INITRD.bak"
-	if [ ! -e $target_initrd_bak ];then
-		echo "Backing up $TARGET_INITRD"
-		cp $TARGET_INITRD $target_initrd_bak
+	if [ ! -e $DEFAULT_INITRD_BAK ]; then
+		echo "Backing up $DEFAULT_INITRD before rebuild."
+		# save checksum to verify before restoring
+		sha1sum $DEFAULT_INITRD > $INITRD_CHECKSUM_LOCATION
+		cp $DEFAULT_INITRD $DEFAULT_INITRD_BAK
+		if [ $? -ne 0 ]; then
+			echo "WARNING: failed to backup $DEFAULT_INITRD."
+			rm -f $DEFAULT_INITRD_BAK
+		fi
+	fi
+}
+
+restore_default_initrd()
+{
+	# If a backup initrd exists, we must be switching back from
+	# fadump to kdump. Restore the original default initrd.
+	if [ -f $DEFAULT_INITRD_BAK ] && [ -f $INITRD_CHECKSUM_LOCATION ]; then
+		# verify checksum before restoring
+		backup_checksum=`sha1sum $DEFAULT_INITRD_BAK | awk '{ print $1 }'`
+		default_checksum=`cat $INITRD_CHECKSUM_LOCATION | awk '{ print $1 }'`
+		if [ "$default_checksum" != "$backup_checksum" ]; then
+			echo "WARNING: checksum mismatch! Can't restore original initrd.."
+		else
+			rm -f $INITRD_CHECKSUM_LOCATION
+			mv $DEFAULT_INITRD_BAK $DEFAULT_INITRD
+			if [[ $? -eq 0 ]]; then
+				echo -n "Restoring original initrd as fadump mode "
+				echo "is disabled."
+				sync
+			fi
+		fi
 	fi
 }
 
@@ -244,12 +277,12 @@ check_config()
 	}
 
 	while read config_opt config_val; do
-		# remove inline comments after the end of a directive.
-		config_val=$(strip_comments $config_val)
 		case "$config_opt" in
 		\#* | "")
 			;;
-		raw|ext2|ext3|ext4|minix|btrfs|xfs|nfs|ssh|sshkey|path|core_collector|kdump_post|kdump_pre|extra_bins|extra_modules|default|force_rebuild|dracut_args|fence_kdump_args|fence_kdump_nodes)
+		raw|ext2|ext3|ext4|minix|btrfs|xfs|nfs|ssh|sshkey|path|core_collector|kdump_post|kdump_pre|extra_bins|extra_modules|default|force_rebuild|force_no_rebuild|dracut_args|fence_kdump_args|fence_kdump_nodes)
+			# remove inline comments after the end of a directive.
+			config_val=$(strip_comments $config_val)
 			[ -z "$config_val" ] && {
 				echo "Invalid kdump config value for option $config_opt."
 				return 1;
@@ -315,10 +348,12 @@ check_boot_dir()
 	fi
 }
 
-setup_target_initrd()
+setup_initrd()
 {
+	DEFAULT_INITRD="${KDUMP_BOOTDIR}/initramfs-`uname -r`.img"
+	DEFAULT_INITRD_BAK="${KDUMP_BOOTDIR}/.initramfs-`uname -r`.img.default"
 	if [ $DEFAULT_DUMP_MODE == "fadump" ]; then
-		TARGET_INITRD="${KDUMP_BOOTDIR}/initramfs-${kdump_kver}.img"
+		TARGET_INITRD="$DEFAULT_INITRD"
 		if [ ! -s "$TARGET_INITRD" ]; then
 			echo "Error: No initrd found to rebuild!"
 			return 1
@@ -340,7 +375,8 @@ check_files_modified()
 	EXTRA_BINS="$EXTRA_BINS $CHECK_FILES"
 	CHECK_FILES=`grep ^extra_bins $KDUMP_CONFIG_FILE | cut -d\  -f2-`
 	EXTRA_BINS="$EXTRA_BINS $CHECK_FILES"
-	files="$KDUMP_CONFIG_FILE $kdump_kernel $EXTRA_BINS /etc/fstab"
+	files="$KDUMP_CONFIG_FILE $kdump_kernel $EXTRA_BINS"
+	[[ -e /etc/fstab ]] && files="$files /etc/fstab"
 
 	check_exist "$files" && check_executable "$EXTRA_BINS"
 	[ $? -ne 0 ] && return 2
@@ -397,19 +433,15 @@ check_dump_fs_modified()
 		_new_dev=$_target
 	else
 		_new_dev=$(kdump_get_persistent_dev $_target $_new_fstype)
-		if ! findmnt $_target >/dev/null; then
-			echo "Dump target $_target is probably not mounted."
-			return 2
-		fi
 	fi
 
-        if ! findmnt $_target >/dev/null; then
+	if ! findmnt $_target >/dev/null; then
             echo "Dump target $_target is probably not mounted."
 	    return 2
         fi
 	_new_mntpoint="/kdumproot/$(get_mntpoint_from_target $_target)"
 
-	_dracut_args=$(lsinitrd $TARGET_INITRD | grep "^Arguments:" | head -1)
+	_dracut_args=$(lsinitrd $TARGET_INITRD -f usr/lib/dracut/build-parameter.txt)
 	if [[ -z "$_dracut_args" ]];then
 		echo "Warning: No dracut arguments found in initrd"
 		return 0
@@ -435,36 +467,58 @@ check_dump_fs_modified()
 
 check_wdt_modified()
 {
+	local -A _drivers
+	local _alldrivers _active _wdtdrv _wdtppath _dir
+	local wd_old wd_new
+
 	is_wdt_mod_omitted
 	[[ $? -eq 0 ]] && return 0
 	[[ -d /sys/class/watchdog/ ]] || return 0
 
-	for dir in /sys/class/watchdog/*; do
-		[[ -d "$dir" ]] || continue
-		[[ -f "$dir/state" ]] || continue
-		wdtdrv=$(< "$dir/device/modalias")
-		wdtdrv=$(modinfo $wdtdrv | grep filename | awk -F"kernel/" '{print $2}')
-		active=$(< "$dir/state")
-		# rebuild when:
-		# module for this watchdog is not found and watchdog is active
-		# module for this watchdog is found and watchdog is inactive
-		lsinitrd $TARGET_INITRD | grep $wdtdrv &> /dev/null
-		if [ $? -ne 0 ]; then
-			[[ "$active" =  "active" ]] && return 1
-		else
-			[[ "$active" =  "inactive" ]] && return 1
+	# Copied logic from dracut 04watchdog/module-setup.sh::installkernel()
+	for _dir in /sys/class/watchdog/*; do
+		[[ -d "$_dir" ]] || continue
+		[[ -f "$_dir/state" ]] || continue
+		_active=$(< "$_dir/state")
+		[[ "$_active" =  "active" ]] || continue
+		# device/modalias will return driver of this device
+		_wdtdrv=$(< "$_dir/device/modalias")
+		# There can be more than one module represented by same
+		# modalias. Currently load all of them.
+		# TODO: Need to find a way to avoid any unwanted module
+		# represented by modalias
+		_wdtdrv=$(modprobe --set-version "$kdump_kver" -R $_wdtdrv 2>/dev/null)
+		if [[ $_wdtdrv ]]; then
+			for i in $_wdtdrv; do
+				_drivers[$i]=1
+			done
 		fi
+		# however in some cases, we also need to check that if there is
+		# a specific driver for the parent bus/device.  In such cases
+		# we also need to enable driver for parent bus/device.
+		_wdtppath=$(readlink -f "$_dir/device")
+		while [[ -d "$_wdtppath" ]] && [[ "$_wdtppath" != "/sys" ]]; do
+			_wdtppath=$(readlink -f "$_wdtppath/..")
+			[[ -f "$_wdtppath/modalias" ]] || continue
+
+			_wdtdrv=$(< "$_wdtppath/modalias")
+			_wdtdrv=$(modprobe --set-version "$kdump_kver" -R $_wdtdrv 2>/dev/null)
+			if [[ $_wdtdrv ]]; then
+				for i in $_wdtdrv; do
+					_drivers[$i]=1
+				done
+			fi
+		done
 	done
 
-	# check if watchdog kernel module unloaded.
-	loaded_mods=$(lsinitrd $TARGET_INITRD -f etc/cmdline.d/00-watchdog.conf)
-	[[ -n $loaded_mods ]] && loaded_mods=$(echo $loaded_mods | awk -F"rd.driver.pre=" '{print $2}' | sed "s/,/ /g")
-	for mod in $loaded_mods ; do
-	       lsmod | grep $mod &> /dev/null
-	       [[ $? != 0 ]] && return 1
-        done
+	# ensure that watchdog module is loaded as early as possible
+	_alldrivers="${!_drivers[*]}"
+	[[ $_alldrivers ]] && wd_new="rd.driver.pre=${_alldrivers// /,}"
+	wd_old=$(lsinitrd $TARGET_INITRD -f etc/cmdline.d/00-watchdog.conf)
 
-	return 0
+	[[ "$wd_old" = "$wd_new" ]] && return 0
+
+	return 1
 }
 
 # returns 0 if system is not modified
@@ -501,8 +555,8 @@ check_rebuild()
 {
 	local extra_modules
 	local _force_rebuild force_rebuild="0"
+	local _force_no_rebuild force_no_rebuild="0"
 	local ret system_modified="0"
-	local initramfs_has_fadump
 
 	check_boot_dir
 
@@ -513,9 +567,18 @@ check_rebuild()
 	fi
 
 	kdump_kernel="${KDUMP_BOOTDIR}/${KDUMP_IMG}-${kdump_kver}${KDUMP_IMG_EXT}"
-	setup_target_initrd
+	setup_initrd
 	if [ $? -ne 0 ]; then
 		return 1
+	fi
+
+	_force_no_rebuild=`grep ^force_no_rebuild $KDUMP_CONFIG_FILE 2>/dev/null`
+	if [ $? -eq 0 ]; then
+		force_no_rebuild=`echo $_force_no_rebuild | cut -d' '  -f2`
+		if [ "$force_no_rebuild" != "0" ] && [ "$force_no_rebuild" != "1" ];then
+			echo "Error: force_no_rebuild value is invalid"
+			return 1
+		fi
 	fi
 
 	_force_rebuild=`grep ^force_rebuild $KDUMP_CONFIG_FILE 2>/dev/null`
@@ -525,6 +588,16 @@ check_rebuild()
 			echo "Error: force_rebuild value is invalid"
 			return 1
 		fi
+	fi
+
+	if [[ "$force_no_rebuild" == "1" && "$force_rebuild" == "1" ]]; then
+		echo "Error: force_rebuild and force_no_rebuild are enabled simultaneously in kdump.conf"
+		return 1
+	fi
+
+	# Will not rebuild kdump initrd
+	if [ "$force_no_rebuild" == "1" ]; then
+		return 0
 	fi
 
 	#will rebuild every time if extra_modules are specified
@@ -537,26 +610,6 @@ check_rebuild()
 		image_time=`stat -c "%Y" $TARGET_INITRD 2>/dev/null`
 	fi
 
-	#also rebuild when Pacemaker cluster conf is changed and fence kdump is enabled.
-	modified_files=$(get_pcs_cluster_modified_files $image_time)
-
-	EXTRA_BINS=`grep ^kdump_post $KDUMP_CONFIG_FILE | cut -d\  -f2`
-	CHECK_FILES=`grep ^kdump_pre $KDUMP_CONFIG_FILE | cut -d\  -f2`
-	EXTRA_BINS="$EXTRA_BINS $CHECK_FILES"
-	CHECK_FILES=`grep ^extra_bins $KDUMP_CONFIG_FILE | cut -d\  -f2-`
-	EXTRA_BINS="$EXTRA_BINS $CHECK_FILES"
-	files="$KDUMP_CONFIG_FILE $kdump_kernel $EXTRA_BINS /etc/fstab"
-
-	check_exist "$files" && check_executable "$EXTRA_BINS"
-	[ $? -ne 0 ] && return 1
-
-	for file in $files; do
-		time_stamp=`stat -c "%Y" $file`
-		if [ "$time_stamp" -gt "$image_time" ]; then
-			modified_files="$modified_files $file"
-		fi
-	done
-
 	check_system_modified
 	ret=$?
 	if [ $ret -eq 2 ]; then
@@ -565,15 +618,10 @@ check_rebuild()
 		system_modified="1"
 	fi
 
-	#check if target initrd has fadump support
-	if [ "$DEFAULT_DUMP_MODE" = "fadump" ] && [ -f "$TARGET_INITRD" ]; then
-		initramfs_has_fadump=`lsinitrd -m $TARGET_INITRD | grep ^kdumpbase$ | wc -l`
-	fi
+	handle_mode_switch
 
 	if [ $image_time -eq 0 ]; then
 		echo  -n "No kdump initial ramdisk found."; echo
-	elif [ $DEFAULT_DUMP_MODE == "fadump" ] && [ "$initramfs_has_fadump" -eq "0" ]; then
-		echo "$TARGET_INITRD has no fadump support"
 	elif [ "$force_rebuild" != "0" ]; then
 		echo -n "Force rebuild $TARGET_INITRD"; echo
 	elif [ "$system_modified" != "0" ]; then
@@ -600,18 +648,11 @@ need_64bit_headers()
 	print (strtonum("0x" r[2]) > strtonum("0xffffffff")); }'`
 }
 
-# Load the kdump kerel specified in /etc/sysconfig/kdump
+# Load the kdump kernel specified in /etc/sysconfig/kdump
 # If none is specified, try to load a kdump kernel with the same version
 # as the currently running kernel.
 load_kdump()
 {
-	MEM_RESERVED=$(cat /sys/kernel/kexec_crash_size)
-	if [ $MEM_RESERVED -eq 0 ]
-	then
-		echo "No memory reserved for crash kernel." >&2
-		return 1
-	fi
-
 	ARCH=`uname -m`
 	if [ "$ARCH" == "i686" -o "$ARCH" == "i386" ]
 	then
@@ -664,10 +705,10 @@ load_kdump()
 check_ssh_config()
 {
 	while read config_opt config_val; do
-		# remove inline comments after the end of a directive.
-		config_val=$(strip_comments $config_val)
 		case "$config_opt" in
 		sshkey)
+			# remove inline comments after the end of a directive.
+			config_val=$(strip_comments $config_val)
 			if [ -f "$config_val" ]; then
 				# canonicalize the path
 				SSH_KEY_LOCATION=$(/usr/bin/readlink -m $config_val)
@@ -676,9 +717,11 @@ check_ssh_config()
 			fi
 			;;
 		path)
+			config_val=$(strip_comments $config_val)
 			SAVE_PATH=$config_val
 			;;
 		ssh)
+			config_val=$(strip_comments $config_val)
 			DUMP_TARGET=$config_val
 			;;
 		*)
@@ -748,6 +791,20 @@ show_reserved_mem()
     local mem_mb=$(expr $mem / 1024 / 1024)
 
     echo "Reserved "$mem_mb"MB memory for crash kernel"
+}
+
+handle_mode_switch()
+{
+	if [ "$DEFAULT_DUMP_MODE" == "fadump" ]; then
+		# backup initrd for reference before replacing it
+		# with fadump aware initrd
+		backup_default_initrd
+	else
+		# check if a backup of default initrd exists. If yes,
+		# it signifies a switch from fadump mode. So, restore
+		# the backed up default initrd.
+		restore_default_initrd
+	fi
 }
 
 is_fadump_capable()
@@ -934,13 +991,29 @@ is_secure_mode_enforced()
 {
 	local secure_mode_byte
 
-	secure_mode_byte=$(cat /sys/kernel/security/securelevel)
+	if [ ! -f /sys/kernel/security/securelevel ]; then
+		return 1
+	fi
 
+	secure_mode_byte=$(cat /sys/kernel/security/securelevel)
 	if [ "$secure_mode_byte" = "1" ]; then
 		return 0
 	fi
 
 	return 1
+}
+
+check_crash_mem_reserved()
+{
+	local mem_reserved
+
+	mem_reserved=$(cat /sys/kernel/kexec_crash_size)
+	if [ $mem_reserved -eq 0 ]; then
+		echo "No memory reserved for crash kernel"
+		return 1
+	fi
+
+	return 0
 }
 
 check_kdump_feasibility()
@@ -949,16 +1022,25 @@ check_kdump_feasibility()
 		echo "Kdump is not supported on this kernel"
 		return 1
 	fi
+	check_crash_mem_reserved
+	return $?
 }
 
 check_fence_kdump_config()
 {
 	local hostname=`hostname`
+	local ipaddrs=`hostname -I`
 	local nodes=$(get_option_value "fence_kdump_nodes")
 
 	for node in $nodes; do
 		if [ "$node" = "$hostname" ]; then
 			echo "Option fence_kdump_nodes cannot contain $hostname"
+			return 1
+		fi
+		# node can be ipaddr
+		echo $ipaddrs | grep $node > /dev/null
+		if [ $? -eq 0 ]; then
+			echo "Option fence_kdump_nodes cannot contain $node"
 			return 1
 		fi
 	done
@@ -1020,6 +1102,12 @@ check_default_config()
 
 start()
 {
+	check_dump_feasibility
+	if [ $? -ne 0 ]; then
+		echo "Starting kdump: [FAILED]"
+		return 1
+	fi
+
 	check_config
 	if [ $? -ne 0 ]; then
 		echo "Starting kdump: [FAILED]"
@@ -1029,13 +1117,8 @@ start()
 	if sestatus 2>/dev/null | grep -q "SELinux status.*enabled"; then
 		selinux_relabel
 	fi
-	save_raw
-	if [ $? -ne 0 ]; then
-		echo "Starting kdump: [FAILED]"
-		return 1
-	fi
 
-	check_dump_feasibility
+	save_raw
 	if [ $? -ne 0 ]; then
 		echo "Starting kdump: [FAILED]"
 		return 1

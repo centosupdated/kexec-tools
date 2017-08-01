@@ -161,7 +161,11 @@ kdump_get_perm_addr() {
 kdump_setup_ifname() {
     local _ifname
 
-    if [[ $1 =~ eth* ]]; then
+    # If ifname already has 'kdump-' prefix, we must be switching from
+    # fadump to kdump. Skip prefixing 'kdump-' in this case as adding
+    # another prefix may truncate the ifname. Since an ifname with
+    # 'kdump-' is already persistent, this should be fine.
+    if [[ $1 =~ eth* ]] && [[ ! $1 =~ ^kdump-* ]]; then
         _ifname="kdump-$1"
     else
         _ifname="$1"
@@ -742,8 +746,9 @@ install() {
     ln_r "$systemdsystemunitdir/kdump-capture.service" "$systemdsystemunitdir/initrd.target.wants/kdump-capture.service"
     inst "$moddir/kdump-error-handler.sh" "/usr/bin/kdump-error-handler.sh"
     inst "$moddir/kdump-error-handler.service" "$systemdsystemunitdir/kdump-error-handler.service"
-    # Replace existing emergency service
+    # Replace existing emergency service and emergency target
     cp "$moddir/kdump-emergency.service" "$initdir/$systemdsystemunitdir/emergency.service"
+    cp "$moddir/kdump-emergency.target" "$initdir/$systemdsystemunitdir/emergency.target"
     # Also redirect dracut-emergency to kdump error handler
     ln_r "$systemdsystemunitdir/emergency.service" "$systemdsystemunitdir/dracut-emergency.service"
 
