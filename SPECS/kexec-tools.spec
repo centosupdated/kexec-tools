@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.14
-Release: 17%{?dist}
+Release: 17.2%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -79,6 +79,7 @@ Patch101: kexec-tools-2.0.14-x86-Support-large-number-of-memory-ranges.patch
 # Patches 301 through 400 are meant for ppc64 kexec-tools enablement
 #
 Patch301: kexec-tools-2.0.14-ppc64-Reduce-number-of-ELF-LOAD-segments.patch
+Patch302: kexec-tools-2.0.14-kexec-powerpc-fix-command-line-overflow-error.patch
 
 #
 # Patches 401 through 500 are meant for s390 kexec-tools enablement
@@ -157,6 +158,7 @@ tar -z -x -v -f %{SOURCE25}
 
 %patch101 -p1
 %patch301 -p1
+%patch302 -p1
 %patch601 -p1
 %patch602 -p1
 %patch603 -p1
@@ -404,6 +406,12 @@ done
 %doc
 
 %changelog
+* Tue Sep 26 2017 Baoquan He <bhe@redhat.com> 2.0.14-17.2
+- tools: powerpc: fix command line overflow error
+
+* Fri Sep 15 2017 Pingfan Liu <piliu@redhat.com> - 2.0.14-17.1
+- fadump: rebuild default initrd with dump capture capability
+
 * Tue Jun 27 2017 Pingfan Liu <piliu@redhat.com> - 2.0.14-17
 - revert udev rule changes
 
