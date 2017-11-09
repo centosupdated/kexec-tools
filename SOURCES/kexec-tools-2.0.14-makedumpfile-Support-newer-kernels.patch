@@ -1,0 +1,48 @@
+From 4b6f9e77c721f5930b65b74bfc7e96586e746044 Mon Sep 17 00:00:00 2001
+Message-Id: <4b6f9e77c721f5930b65b74bfc7e96586e746044.1504583049.git.panand@redhat.com>
+From: Atsushi Kumagai <ats-kumagai@wm.jp.nec.com>
+Date: Fri, 21 Jul 2017 16:27:16 +0900
+Subject: [PATCH] [PATCH] Support newer kernels.
+
+A new makedumpfile supports newer kernels:
+
+      - 4.9, 4,10 4,11   (x86 FLATMEM)
+      - 4.9, 4,10 4,11   (x86 SPARSEMEM)
+      - 4.9, 4,10 4,11   (x86_64 SPARSEMEM)
+
+Signed-off-by: Atsushi Kumagai <ats-kumagai@wm.jp.nec.com>
+---
+ README         | 3 +++
+ makedumpfile.h | 2 +-
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/makedumpfile-1.6.1/README b/makedumpfile-1.6.1/README
+index 820912dd1d26..8de4dc67c019 100644
+--- a/makedumpfile-1.6.1/README
++++ b/makedumpfile-1.6.1/README
+@@ -116,6 +116,9 @@
+   4.6    | OK | ** |    |    |    | ** |    | -- | OK | OK |    |    |
+   4.7    | OK | ** |    |    |    | ** |    | -- | OK | OK |    |    |
+   4.8    | OK | ** |    |    |    | ** |    | -- | OK | OK |    |    |
++  4.9    | OK | ** |    |    |    | ** |    | -- | OK | OK |    |    |
++  4.10   | OK | ** |    |    |    | ** |    | -- | OK | OK |    |    |
++  4.11   | OK | ** |    |    |    | ** |    | -- | OK | OK |    |    |
+ 
+   OK    : Support.
+   --    : Not support.
+diff --git a/makedumpfile-1.6.1/makedumpfile.h b/makedumpfile-1.6.1/makedumpfile.h
+index fae6a7135de4..8a05794843fb 100644
+--- a/makedumpfile-1.6.1/makedumpfile.h
++++ b/makedumpfile-1.6.1/makedumpfile.h
+@@ -475,7 +475,7 @@ do { \
+ #define KVER_MIN_SHIFT 16
+ #define KERNEL_VERSION(x,y,z) (((x) << KVER_MAJ_SHIFT) | ((y) << KVER_MIN_SHIFT) | (z))
+ #define OLDEST_VERSION		KERNEL_VERSION(2, 6, 15)/* linux-2.6.15 */
+-#define LATEST_VERSION		KERNEL_VERSION(4, 8, 1)/* linux-4.8.1 */
++#define LATEST_VERSION		KERNEL_VERSION(4, 11, 7)/* linux-4.11.7 */
+ 
+ /*
+  * vmcoreinfo in /proc/vmcore
+-- 
+2.9.4
+
