@@ -1,8 +1,10 @@
-From cbfef9297e3082c296f8d43ca41b1f7f608dbb92 Mon Sep 17 00:00:00 2001
+From dc28bfc3213960b549bcc70f0d5379a6222d2c60 Mon Sep 17 00:00:00 2001
 From: Bhupesh Sharma <bhsharma@redhat.com>
-Date: Wed, 6 Sep 2017 17:29:58 +0530
-Subject: [Makedumpfile PATCH v2] book3s/ppc64: Lower the max real address to
- 53 bits for kernels >= v4.11
+Date: Wed, 13 Sep 2017 05:04:00 +0900
+Subject: [PATCH] [PATCH v2] book3s/ppc64: Lower the max real address to 53
+ bits for kernels >= v4.11
+
+* Required for kernel 4.11
 
 Kernel commit 2f18d533757da3899f4bedab0b2c051b080079dc lowered the
 max real address on ppc64 to 53 bits.
@@ -21,18 +23,14 @@ and instead throw a SEGV fault as shown below on kernels >= v4.11:
 
 Signed-off-by: Bhupesh Sharma <bhsharma@redhat.com>
 ---
-Changes since v1:
-- As per Atsushi's comments introduced macros for 4_11 directly
-  in v2 and use them in arch/ppc64.c
-
  arch/ppc64.c   | 8 +++++++-
  makedumpfile.h | 5 +++++
  2 files changed, 12 insertions(+), 1 deletion(-)
 
-diff --git a/makedumpfile-1.6.1/arch/ppc64.c b/makedumpfile-1.6.1/arch/ppc64.c
+diff --git a/makedumpfile-1.6.2/arch/ppc64.c b/makedumpfile-1.6.2/arch/ppc64.c
 index bacac778f73c..2f5a0daa16b2 100644
---- a/makedumpfile-1.6.1/arch/ppc64.c
-+++ b/makedumpfile-1.6.1/arch/ppc64.c
+--- a/makedumpfile-1.6.2/arch/ppc64.c
++++ b/makedumpfile-1.6.2/arch/ppc64.c
 @@ -307,11 +307,17 @@ ppc64_vmalloc_init(void)
  	}
  
@@ -52,10 +50,10 @@ index bacac778f73c..2f5a0daa16b2 100644
  	/*
  	 * Compute ptrs per each level
  	 */
-diff --git a/makedumpfile-1.6.1/makedumpfile.h b/makedumpfile-1.6.1/makedumpfile.h
+diff --git a/makedumpfile-1.6.2/makedumpfile.h b/makedumpfile-1.6.2/makedumpfile.h
 index 7d81bbcf2234..f4ba02d11f09 100644
---- a/makedumpfile-1.6.1/makedumpfile.h
-+++ b/makedumpfile-1.6.1/makedumpfile.h
+--- a/makedumpfile-1.6.2/makedumpfile.h
++++ b/makedumpfile-1.6.2/makedumpfile.h
 @@ -692,6 +692,11 @@ unsigned long get_kvbase_arm64(void);
  #define PUD_MASKED_BITS_4_7  0xc0000000000000ffUL
  #define PMD_MASKED_BITS_4_7  0xc0000000000000ffUL

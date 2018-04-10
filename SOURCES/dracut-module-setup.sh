@@ -7,6 +7,13 @@ if ! [[ -d "${initdir}/tmp" ]]; then
     mkdir -p "${initdir}/tmp"
 fi
 
+is_mpath() {
+    local _dev=$1
+    [ -e /sys/dev/block/$_dev/dm/uuid ] || return 1
+    [[ $(cat /sys/dev/block/$_dev/dm/uuid) =~ mpath- ]] && return 0
+    return 1
+}
+
 check() {
     [[ $debug ]] && set -x
     #kdumpctl sets this explicitly
@@ -24,10 +31,11 @@ depends() {
         _dep="$_dep drm"
     fi
 
-    if [ is_generic_fence_kdump -o is_pcs_fence_kdump ]; then
+    if is_generic_fence_kdump -o is_pcs_fence_kdump; then
         _dep="$_dep network"
     fi
 
+    for_each_host_dev_and_slaves is_mpath && _dep="$_dep multipath-hostonly"
     echo $_dep
     return 0
 }
@@ -390,20 +398,20 @@ default_dump_target_install_conf()
         _save_path=$_mntpoint/$_save_path
     fi
 
+    _fstype=$(get_fs_type_from_target $_target)
+    if $(is_fs_type_nfs $_fstype); then
+        kdump_install_net "$_target"
+        _fstype="nfs"
+    else
+        _target=$(kdump_to_udev_name $_target)
+    fi
+
+    echo "$_fstype $_target" >> ${initdir}/tmp/$$-kdump.conf
+
+    # strip the duplicated "/"
+    _save_path=$(echo $_save_path | tr -s /)
+    # don't touch the path under root mount
     if [ "$_mntpoint" != "/" ]; then
-        _fstype=$(get_fs_type_from_target $_target)
-
-        if $(is_fs_type_nfs $_fstype); then
-            kdump_install_net "$_target"
-            _fstype="nfs"
-        else
-            _target=$(kdump_to_udev_name $_target)
-        fi
-
-        echo "$_fstype $_target" >> ${initdir}/tmp/$$-kdump.conf
-
-        # strip the duplicated "/"
-        _save_path=$(echo $_save_path | tr -s /)
         _save_path=${_save_path##"$_mntpoint"}
     fi
 
@@ -539,11 +547,9 @@ kdump_setup_iscsi_device() {
 
     dinfo "Found iscsi component $1"
 
-    # Check once before getting explicit values, so we can output a decent
-    # error message.
-
-    if ! /sbin/iscsiadm -m session -r ${path} >/dev/null ; then
-        derror "Unable to find iscsi record for $path"
+    # Check once before getting explicit values, so we can bail out early,
+    # e.g. in case of pure-hardware(all-offload) iscsi.
+    if ! /sbin/iscsiadm -m session -r ${path} &>/dev/null ; then
         return 1
     fi
 
@@ -731,6 +737,9 @@ install() {
     dracut_install -o /etc/adjtime /etc/localtime
     inst "$moddir/monitor_dd_progress" "/kdumpscripts/monitor_dd_progress"
     chmod +x ${initdir}/kdumpscripts/monitor_dd_progress
+    inst "/bin/grep" "/bin/grep"
+    inst "/bin/cat" "/bin/cat"
+    inst "/bin/rm" "/bin/rm"
     inst "/bin/dd" "/bin/dd"
     inst "/bin/tail" "/bin/tail"
     inst "/bin/date" "/bin/date"
@@ -756,4 +765,22 @@ install() {
     # target. Ideally all this should be pushed into dracut iscsi module
     # at some point of time.
     kdump_check_iscsi_targets
+
+    # For the lvm type target under kdump, in /etc/lvm/lvm.conf we can
+    # safely replace "reserved_memory=XXXX"(default value is 8192) with
+    # "reserved_memory=1024" to lower memory pressure under kdump. We do
+    # it unconditionally here, if "/etc/lvm/lvm.conf" doesn't exist, it
+    # actually does nothing.
+    sed -i -e \
+      's/\(^[[:space:]]*reserved_memory[[:space:]]*=\)[[:space:]]*[[:digit:]]*/\1 1024/' \
+      ${initdir}/etc/lvm/lvm.conf &>/dev/null
+
+    # Kdump turns out to require longer default systemd mount timeout
+    # than 1st kernel(90s by default), we use default 300s for kdump.
+    grep -r "^[[:space:]]*DefaultTimeoutStartSec=" ${initdir}/etc/systemd/system.conf* &>/dev/null
+    if [ $? -ne 0 ]; then
+        mkdir -p ${initdir}/etc/systemd/system.conf.d
+        echo "[Manager]" > ${initdir}/etc/systemd/system.conf.d/kdump.conf
+        echo "DefaultTimeoutStartSec=300s" >> ${initdir}/etc/systemd/system.conf.d/kdump.conf
+    fi
 }
