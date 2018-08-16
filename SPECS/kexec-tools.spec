@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.15
-Release: 13%{?dist}
+Release: 13%{?dist}.1
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -106,6 +106,7 @@ Patch709: kexec-tools-2.0.15-makedumpfile-Fix-off-by-one-errors-in-exclude_segme
 Patch710: kexec-tools-2.0.15-makedumpfile-Fix-physical-to-virtual-conversion-in-excl.patch
 Patch711: kexec-tools-2.0.15-makedumpfile-sadump-Fix-a-problem-of-PTI-enabled-kernel.patch
 Patch712: kexec-tools-2.0.15-makedumpfile-PATCH-Support-newer-kernels.patch
+Patch713: kexec-tools-2.0.15-makedumpfile-fix-for-hugepages-filtering.patch
 
 
 #
@@ -165,6 +166,7 @@ tar -z -x -v -f %{SOURCE25}
 %patch710 -p1
 %patch711 -p1
 %patch712 -p1
+%patch713 -p1
 
 
 %ifarch ppc
@@ -390,6 +392,9 @@ done
 %doc
 
 %changelog
+* Tue Jun 26 2018 Pingfan Liu <piliu@redhat.com> 2.0.15-13.1
+- makedumpfile: fix for hugepages filtering
+
 * Thu Feb 8 2018 Pingfan Liu <piliu@redhat.com> 2.0.15-13
 
 * Thu Feb 1 2018 Pingfan Liu <piliu@redhat.com> 2.0.15-12
