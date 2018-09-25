@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.15
-Release: 13%{?dist}.1
+Release: 13%{?dist}.2
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -392,6 +392,9 @@ done
 %doc
 
 %changelog
+* Thu Aug 16 2018 Pingfan Liu <piliu@redhat.com> 2.0.15-13.2
+- kdumpctl: Remove 'netroot' and 'iscsi initiator' entries from kdump cmdline
+
 * Tue Jun 26 2018 Pingfan Liu <piliu@redhat.com> 2.0.15-13.1
 - makedumpfile: fix for hugepages filtering
 
