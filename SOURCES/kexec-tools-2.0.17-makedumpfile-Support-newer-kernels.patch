@@ -1,0 +1,49 @@
+From a90199c27b0cabebdf1302fde6767950cf52f998 Mon Sep 17 00:00:00 2001
+From: Kazuhito Hagio <k-hagio@ab.jp.nec.com>
+Date: Thu, 23 Aug 2018 11:42:54 -0400
+Subject: [PATCH] [PATCH] Support newer kernels
+
+A new makedumpfile supports newer kernels:
+
+    - 4.18  (x86 FLATMEM)
+    - 4.18  (x86 SPARSEMEM)
+    - 4.18  (x86_64 SPARSEMEM)
+
+Signed-off-by: Kazuhito Hagio <k-hagio@ab.jp.nec.com>
+Signed-off-by: Pingfan Liu <piliu@redhat.com>
+---
+ README         | 1 +
+ makedumpfile.h | 4 ++--
+ 2 files changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/makedumpfile-1.6.4/README b/makedumpfile-1.6.4/README
+index 915cbf4f3c2b..3ccdaaeda0c5 100644
+index 583179e..c7ce3d6 100644
+--- a/makedumpfile-1.6.4/README
++++ b/makedumpfile-1.6.4/README
+@@ -125,6 +125,7 @@
+   4.15   | OK | ** |    |    |    | ** |    | -- | OK | OK |    |    |
+   4.16   | OK | ** |    |    |    | ** |    | -- | OK | OK |    |    |
+   4.17   | OK | ** |    |    |    | ** |    | -- | OK | OK |    |    |
++  4.18   | OK | ** |    |    |    | ** |    | -- | OK | OK |    |    |
+ 
+   OK    : Support.
+   --    : Not support.
+diff --git a/makedumpfile-1.6.4/makedumpfile.h b/makedumpfile-1.6.4/makedumpfile.h
+index 3244d31..d1fcd87 100644
+--- a/makedumpfile-1.6.4/makedumpfile.h
++++ b/makedumpfile-1.6.4/makedumpfile.h
+@@ -494,8 +494,8 @@ do { \
+ #define KVER_MAJ_SHIFT 24
+ #define KVER_MIN_SHIFT 16
+ #define KERNEL_VERSION(x,y,z) (((x) << KVER_MAJ_SHIFT) | ((y) << KVER_MIN_SHIFT) | (z))
+-#define OLDEST_VERSION		KERNEL_VERSION(2, 6, 15)/* linux-2.6.15 */
+-#define LATEST_VERSION		KERNEL_VERSION(4, 17, 0)/* linux-4.17.0 */
++#define OLDEST_VERSION		KERNEL_VERSION(2, 6, 15) /* linux-2.6.15 */
++#define LATEST_VERSION		KERNEL_VERSION(4, 18, 3) /* linux-4.18.3 */
+ 
+ /*
+  * vmcoreinfo in /proc/vmcore
+-- 
+2.7.4
+
