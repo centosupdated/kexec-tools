@@ -462,7 +462,6 @@ kdump_install_conf() {
     while read _opt _val;
     do
         # remove inline comments after the end of a directive.
-        _val=$(strip_comments $_val)
         case "$_opt" in
         raw)
             _pdev=$(persistent_policy="by-id" kdump_get_persistent_dev $_val)
@@ -490,7 +489,7 @@ kdump_install_conf() {
             dracut_install "${_val%%[[:blank:]]*}"
             ;;
         esac
-    done < /etc/kdump.conf
+    done <<< "$(read_strip_comments /etc/kdump.conf)"
 
     default_dump_target_install_conf
 
@@ -801,5 +800,18 @@ install() {
         mkdir -p ${initdir}/etc/systemd/system.conf.d
         echo "[Manager]" > ${initdir}/etc/systemd/system.conf.d/kdump.conf
         echo "DefaultTimeoutStartSec=300s" >> ${initdir}/etc/systemd/system.conf.d/kdump.conf
+    fi
+
+    if ! is_fadump_capable; then
+        # Forward logs to console directly, this avoids unneccessary memory
+        # consumption and make console output more useful.
+        # Only do so for non fadump image.
+        mkdir -p ${initdir}/etc/systemd/journald.conf.d
+        echo "[Journal]" > ${initdir}/etc/systemd/journald.conf.d/kdump.conf
+        echo "Storage=none" >> ${initdir}/etc/systemd/journald.conf.d/kdump.conf
+        echo "ForwardToConsole=yes" >> ${initdir}/etc/systemd/journald.conf.d/kdump.conf
+
+        # Save more memory by dropping switch root capability
+        dracut_no_switch_root
     fi
 }

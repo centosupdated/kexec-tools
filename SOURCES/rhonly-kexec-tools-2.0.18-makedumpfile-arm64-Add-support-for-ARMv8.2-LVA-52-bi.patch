@@ -1,13 +1,12 @@
-From c301996fc5c671ff9313189f87bd3dd2c38ccb52 Mon Sep 17 00:00:00 2001
+From 54d6ee9d9d4ee807de32ad490040cbb9a3055a09 Mon Sep 17 00:00:00 2001
 From: Bhupesh Sharma <bhsharma@redhat.com>
-Date: Thu, 21 Feb 2019 13:48:49 +0530
+Date: Wed, 6 Feb 2019 12:31:29 +0530
 Subject: [PATCH] makedumpfile/arm64: Add support for ARMv8.2-LVA (52-bit
  user-space VA support)
 
 With ARMv8.2-LVA architecture extension availability, arm64 hardware
 which supports this extension can support upto 52-bit virtual
-addresses. It is specially useful for having a 52-bit user-space
-virtual
+addresses. It is specially useful for having a 52-bit user-space virtual
 address space while the kernel can still retain 48-bit virtual
 addresses.
 
@@ -18,16 +17,14 @@ flag value and use it to determine the user-space VA address range
 values.
 
 'makedumpfile' can instead use 'MAX_USER_VA_BITS' value to
-determine the maximum virtual physical address supported by
-user-space.
+determine the maximum virtual physical address supported by user-space.
 If 'MAX_USER_VA_BITS' value is greater than 'VA_BITS' than we are
 running a use-case where user-space is 52-bit and underlying kernel is
-still 48-bit. The increased 'PTRS_PER_PGD' value for such cases can
-then
+still 48-bit. The increased 'PTRS_PER_PGD' value for such cases can then
 be calculated as is done by the underlying kernel (see kernel file
 'arch/arm64/include/asm/pgtable-hwdef.h' for details):
 
-    #define PTRS_PER_PGD          (1 << (MAX_USER_VA_BITS - PGDIR_SHIFT))
+  #define PTRS_PER_PGD          (1 << (MAX_USER_VA_BITS - PGDIR_SHIFT))
 
 I have sent a kernel patch upstream to add 'MAX_USER_VA_BITS' to
 vmcoreinfo for arm64 (see [0]).
@@ -35,19 +32,20 @@ vmcoreinfo for arm64 (see [0]).
 This patch is in accordance with ARMv8 Architecture Reference Manual
 version D.a
 
-[0]. http://lists.infradead.org/pipermail/kexec/2019-February/022411.html
+[0].
+http://lists.infradead.org/pipermail/kexec/2019-February/022411.html
 
 Signed-off-by: Bhupesh Sharma <bhsharma@redhat.com>
 ---
- arch/arm64.c   | 106 +++++++++++++++++++++++++++++++++++++++++----------------
+ arch/arm64.c   | 109 ++++++++++++++++++++++++++++++++++++++++++---------------
  makedumpfile.c |   2 ++
  makedumpfile.h |   1 +
- 3 files changed, 80 insertions(+), 29 deletions(-)
+ 3 files changed, 83 insertions(+), 29 deletions(-)
 
-diff --git a/makedumpfile-1.6.4/arch/arm64.c b/makedumpfile-1.6.4/arch/arm64.c
-index 053519359cbc..e3bead4bb103 100644
---- a/makedumpfile-1.6.4/arch/arm64.c
-+++ b/makedumpfile-1.6.4/arch/arm64.c
+diff --git a/makedumpfile-1.6.5/arch/arm64.c b/makedumpfile-1.6.5/arch/arm64.c
+index 053519359cbc..5fcf59d36fed 100644
+--- a/makedumpfile-1.6.5/arch/arm64.c
++++ b/makedumpfile-1.6.5/arch/arm64.c
 @@ -41,6 +41,7 @@ typedef struct {
  
  static int pgtable_level;
@@ -65,7 +63,18 @@ index 053519359cbc..e3bead4bb103 100644
  #define PUD_SHIFT		get_pud_shift_arm64()
  #define PUD_SIZE		(1UL << PUD_SHIFT)
  #define PUD_MASK		(~(PUD_SIZE - 1))
-@@ -284,14 +285,84 @@ get_stext_symbol(void)
+@@ -73,6 +74,10 @@ static unsigned long kimage_voffset;
+ #define PTRS_PER_PMD		PTRS_PER_PTE
+ 
+ #define PAGE_PRESENT		(1 << 0)
++
++/*
++ * Section address mask and size definitions.
++ */
+ #define SECTIONS_SIZE_BITS	30
+ /* Highest possible physical address supported */
+ #define PHYS_MASK_SHIFT		48
+@@ -284,14 +289,83 @@ get_stext_symbol(void)
  	return(found ? kallsym : FALSE);
  }
  
@@ -96,7 +105,7 @@ index 053519359cbc..e3bead4bb103 100644
 +		return FALSE;
 +	}
 +
-+	DEBUG_MSG("va_bits      : %d(_stext)\n", va_bits);
++	DEBUG_MSG("va_bits      : %d\n", va_bits);
 +
 +	return TRUE;
 +}
@@ -125,11 +134,10 @@ index 053519359cbc..e3bead4bb103 100644
 +	 * get_versiondep_info() to initialize the same from _stext
 +	 * symbol.
 +	 */
-+
  	if (!va_bits)
 -		get_versiondep_info_arm64();
 +		if (get_va_bits_from_stext_arm64() == ERROR)
-+			return FALSE;
++			return ERROR;
 +
 +	get_page_offset_arm64();
 +
@@ -151,7 +159,7 @@ index 053519359cbc..e3bead4bb103 100644
  
  	if (!calculate_plat_config()) {
  		ERRMSG("Can't determine platform config values\n");
-@@ -330,34 +401,11 @@ get_xen_info_arm64(void)
+@@ -330,34 +404,11 @@ get_xen_info_arm64(void)
  int
  get_versiondep_info_arm64(void)
  {
@@ -182,7 +190,7 @@ index 053519359cbc..e3bead4bb103 100644
 -	info->page_offset = (0xffffffffffffffffUL) << (va_bits - 1);
 +	if (!va_bits)
 +		if (get_va_bits_from_stext_arm64() == ERROR)
-+			return FALSE;
++			return ERROR;
  
 -	DEBUG_MSG("va_bits      : %d\n", va_bits);
 -	DEBUG_MSG("page_offset  : %lx\n", info->page_offset);
@@ -190,11 +198,11 @@ index 053519359cbc..e3bead4bb103 100644
  
  	return TRUE;
  }
-diff --git a/makedumpfile-1.6.4/makedumpfile.c b/makedumpfile-1.6.4/makedumpfile.c
-index b7c1c01251bf..ccf7eb4408ba 100644
---- a/makedumpfile-1.6.4/makedumpfile.c
-+++ b/makedumpfile-1.6.4/makedumpfile.c
-@@ -2291,6 +2291,7 @@ write_vmcoreinfo_data(void)
+diff --git a/makedumpfile-1.6.5/makedumpfile.c b/makedumpfile-1.6.5/makedumpfile.c
+index 590f759c84f1..b9085247375e 100644
+--- a/makedumpfile-1.6.5/makedumpfile.c
++++ b/makedumpfile-1.6.5/makedumpfile.c
+@@ -2312,6 +2312,7 @@ write_vmcoreinfo_data(void)
  
  	WRITE_NUMBER("HUGETLB_PAGE_DTOR", HUGETLB_PAGE_DTOR);
  #ifdef __aarch64__
@@ -202,19 +210,19 @@ index b7c1c01251bf..ccf7eb4408ba 100644
  	WRITE_NUMBER("VA_BITS", VA_BITS);
  	WRITE_NUMBER_UNSIGNED("PHYS_OFFSET", PHYS_OFFSET);
  	WRITE_NUMBER_UNSIGNED("kimage_voffset", kimage_voffset);
-@@ -2694,6 +2695,7 @@ read_vmcoreinfo(void)
- 	READ_NUMBER("PAGE_BUDDY_MAPCOUNT_VALUE", PAGE_BUDDY_MAPCOUNT_VALUE);
+@@ -2717,6 +2718,7 @@ read_vmcoreinfo(void)
+ 	READ_NUMBER("PAGE_OFFLINE_MAPCOUNT_VALUE", PAGE_OFFLINE_MAPCOUNT_VALUE);
  	READ_NUMBER("phys_base", phys_base);
  #ifdef __aarch64__
 +	READ_NUMBER("MAX_USER_VA_BITS", MAX_USER_VA_BITS);
  	READ_NUMBER("VA_BITS", VA_BITS);
  	READ_NUMBER_UNSIGNED("PHYS_OFFSET", PHYS_OFFSET);
  	READ_NUMBER_UNSIGNED("kimage_voffset", kimage_voffset);
-diff --git a/makedumpfile-1.6.4/makedumpfile.h b/makedumpfile-1.6.4/makedumpfile.h
-index d49f1f1fc1a9..3fa810e0bb40 100644
---- a/makedumpfile-1.6.4/makedumpfile.h
-+++ b/makedumpfile-1.6.4/makedumpfile.h
-@@ -1933,6 +1933,7 @@ struct number_table {
+diff --git a/makedumpfile-1.6.5/makedumpfile.h b/makedumpfile-1.6.5/makedumpfile.h
+index 5ad38e9ae40c..311ac05a28ab 100644
+--- a/makedumpfile-1.6.5/makedumpfile.h
++++ b/makedumpfile-1.6.5/makedumpfile.h
+@@ -1935,6 +1935,7 @@ struct number_table {
  	long    HUGETLB_PAGE_DTOR;
  	long	phys_base;
  #ifdef __aarch64__

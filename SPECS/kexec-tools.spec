@@ -1,6 +1,6 @@
 Name: kexec-tools
-Version: 2.0.17
-Release: 28%{?dist}
+Version: 2.0.19
+Release: 12%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -13,10 +13,11 @@ Source4: kdump.sysconfig.i386
 Source5: kdump.sysconfig.ppc64
 Source7: mkdumprd
 Source8: kdump.conf
-Source9: http://downloads.sourceforge.net/project/makedumpfile/makedumpfile/1.6.4/makedumpfile-1.6.4.tar.gz
+Source9: http://downloads.sourceforge.net/project/makedumpfile/makedumpfile/1.6.5/makedumpfile-1.6.5.tar.gz
 Source10: kexec-kdump-howto.txt
 Source12: mkdumprd.8
-Source14: 98-kexec.rules
+Source13: 98-kexec.rules
+Source14: 98-kexec.rules.ppc64
 Source15: kdump.conf.5
 Source16: kdump.service
 Source18: kdump.sysconfig.s390x
@@ -52,7 +53,7 @@ Requires(post): systemd-units
 Requires(preun): systemd-units
 Requires(postun): systemd-units
 Requires(pre): coreutils sed zlib 
-Requires: dracut >= 049
+Requires: dracut >= 049-24
 Requires: dracut-network >= 049
 Requires: dracut-squash >= 049
 Requires: ethtool
@@ -60,53 +61,44 @@ BuildRequires: zlib-devel zlib zlib-static elfutils-devel-static glib2-devel bzi
 BuildRequires: pkgconfig intltool gettext 
 BuildRequires: systemd-units
 BuildRequires: automake autoconf libtool
-%ifarch %{ix86} x86_64 ppc64 ppc s390x ppc64le %{arm}
+%ifarch %{ix86} x86_64 ppc64 ppc s390x ppc64le
 Obsoletes: diskdumputils netdump kexec-tools-eppic
 %endif
-
-%undefine _hardened_build
 
 #START INSERT
 
 #
 # Patches 0 through 100 are meant for x86 kexec-tools enablement
 #
-Patch0: kexec-tools-2.0.17-makedumpfile-Fix-failure-of-detection-of-SPARSEMEM-EXTREME-.patch
+
 #
 # Patches 101 through 200 are meant for x86_64 kexec-tools enablement
 #
-Patch101: kexec-tools-2.0.17-makedumpfile-sadump-fix-failure-of-reading-640-KB-ba.patch
+Patch101: kexec-tools-2.0.19-x86-Introduce-a-new-option-reuse-video-type.patch
+Patch102: kexec-tools-2.0.19-makedumpfiles-x86_64-Add-support-for-AMD-Secure-Memory-Encry.patch
 #
 # Patches 301 through 400 are meant for ppc64 kexec-tools enablement
 #
-Patch301: kexec-tools-2.0.17-makedumpfile-ppc64-increase-MAX_PHYSMEM_BITS-to-128TB.patch
 
 #
 # Patches 401 through 500 are meant for s390 kexec-tools enablement
 #
-Patch401: kexec-tools-2.0.17-kexec-s390-Add-support-for-kexec_file_load.patch
 #
 # Patches 501 through 600 are meant for ARM kexec-tools enablement
 #
-Patch501: kexec-tools-2.0.17-makedumpfile-arm64-Add-__START_KERNEL_map-macro.patch
-Patch502: kexec-tools-2.0.17-makedumpfile-arm64-Add-runtime-kaslr-offset-if-it-exists.patch
-Patch503: kexec-tools-2.0.17-kexec-arm64-Add-support-to-supply-kaslr-seed-to-secondary-.patch
+Patch501: kexec-tools-2.0.19-kexec-kexec.c-Add-the-missing-close-for-fd-used-for-.patch
+Patch502: kexec-tools-2.0.19-kexec-uImage-arm64.c-Fix-return-value-of-uImage_arm6.patch
+Patch503: kexec-tools-2.0.19-kexec-kexec-zlib.h-Add-is_zlib_file-helper-function.patch
+Patch504: kexec-tools-2.0.19-kexec-arm64-Add-support-for-handling-zlib-compressed.patch
 
 #
 # Patches 601 onward are generic patches
 #
 Patch601: kexec-tools-2.0.16-koji-build-fail-workaround.patch
-Patch602: kexec-tools-2.0.17-makedumpfile-Use-monotonic-clock-to-calculate-ETA-and-s.patch
-Patch603: kexec-tools-2.0.17-makedumpfile-Check-if-clock_gettime-requires-lrt.patch
-Patch604: kexec-tools-2.0.17-makedumpfile-when-refiltering-initialize-refiltered-bitm.patch
-Patch605: kexec-tools-2.0.17-makedumpfile-Update-help-text-to-indicate-mem-usage-is-supp.patch
-Patch606: kexec-tools-2.0.17-kexec-arm64-If-getrandom-syscall-fails-don-t-error-out-jus.patch
-Patch607: kexec-tools-2.0.17-vmcore-dmesg-fix-infinite-loop-if-log-buffer-wraps-a.patch
-Patch608: kexec-tools-2.0.17-makedumpfile-Support-newer-kernels.patch
-Patch609: kexec-tools-2.0.17-makedumpfile-Prepare-paddr_to_vaddr-for-arch-specific-p2v-c.patch
-Patch610: kexec-tools-2.0.17-makedumpfile-arm64-restore-info-page_offset-and-implement-paddr_t.patch
-Patch611: kexec-tools-2.0.17-makedumpfile-x86_64-fix-an-unnecessary-message-with-mem-usa.patch
-Patch612: kexec-tools-2.0.17-makedumpfile-arm64-Add-support-for-ARMv8.2-LVA-52-bi.patch
+Patch603: kexec-tools-2.0.18-makedumpfiles-honor-the-CFLAGS-from-environment.patch
+Patch604: kexec-tools-2.0.18-eppic-fix-issues-with-hardening-flags.patch
+Patch605: kexec-tools-2.0.18-makedumpfiles-exclude-pages-that-are-logically-offline.patch
+Patch606: rhonly-kexec-tools-2.0.18-makedumpfile-arm64-Add-support-for-ARMv8.2-LVA-52-bi.patch
 
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
@@ -122,25 +114,17 @@ mkdir -p -m755 kcp
 tar -z -x -v -f %{SOURCE9}
 tar -z -x -v -f %{SOURCE19}
 
-%patch0   -p1
 %patch101 -p1
-%patch301 -p1
-%patch401 -p1
 %patch501 -p1
 %patch502 -p1
 %patch503 -p1
+%patch504 -p1
 %patch601 -p1
-%patch602 -p1
 %patch603 -p1
 %patch604 -p1
 %patch605 -p1
 %patch606 -p1
-%patch607 -p1
-%patch608 -p1
-%patch609 -p1
-%patch610 -p1
-%patch611 -p1
-%patch612 -p1
+%patch102 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -167,10 +151,10 @@ cp %{SOURCE27} .
 cp %{SOURCE28} .
 
 make
-%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64 %{arm}
+%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
 make -C eppic/libeppic
-make -C makedumpfile-1.6.4 LINKTYPE=dynamic USELZO=on USESNAPPY=on
-make -C makedumpfile-1.6.4 LDFLAGS="-I../eppic/libeppic -L../eppic/libeppic" eppic_makedumpfile.so
+make -C makedumpfile-1.6.5 LINKTYPE=dynamic USELZO=on USESNAPPY=on
+make -C makedumpfile-1.6.5 LDFLAGS="$LDFLAGS -I../eppic/libeppic -L../eppic/libeppic" eppic_makedumpfile.so
 %endif
 
 %install
@@ -205,24 +189,29 @@ install -m 644 %{SOURCE12} $RPM_BUILD_ROOT%{_mandir}/man8/mkdumprd.8
 install -m 644 %{SOURCE25} $RPM_BUILD_ROOT%{_mandir}/man8/kdumpctl.8
 install -m 755 %{SOURCE20} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-lib.sh
 install -m 755 %{SOURCE23} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-lib-initramfs.sh
-%ifnarch s390x
+%ifnarch s390x ppc64 ppc64le
 # For s390x the ELF header is created in the kdump kernel and therefore kexec
 # udev rules are not required
+install -m 644 %{SOURCE13} $RPM_BUILD_ROOT%{_udevrulesdir}/98-kexec.rules
+%endif
+%ifarch ppc64 ppc64le
 install -m 644 %{SOURCE14} $RPM_BUILD_ROOT%{_udevrulesdir}/98-kexec.rules
+%endif
+%ifnarch s390x
 install -m 755 %{SOURCE29} $RPM_BUILD_ROOT%{_udevrulesdir}/../kdump-udev-throttler
 %endif
 install -m 644 %{SOURCE15} $RPM_BUILD_ROOT%{_mandir}/man5/kdump.conf.5
 install -m 644 %{SOURCE16} $RPM_BUILD_ROOT%{_unitdir}/kdump.service
 install -m 755 -D %{SOURCE22} $RPM_BUILD_ROOT%{_prefix}/lib/systemd/system-generators/kdump-dep-generator.sh
 
-%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64 %{arm}
-install -m 755 makedumpfile-1.6.4/makedumpfile $RPM_BUILD_ROOT/sbin/makedumpfile
-install -m 644 makedumpfile-1.6.4/makedumpfile.8.gz $RPM_BUILD_ROOT/%{_mandir}/man8/makedumpfile.8.gz
-install -m 644 makedumpfile-1.6.4/makedumpfile.conf.5.gz $RPM_BUILD_ROOT/%{_mandir}/man5/makedumpfile.conf.5.gz
-install -m 644 makedumpfile-1.6.4/makedumpfile.conf $RPM_BUILD_ROOT/%{_sysconfdir}/makedumpfile.conf.sample
-install -m 755 makedumpfile-1.6.4/eppic_makedumpfile.so $RPM_BUILD_ROOT/%{_libdir}/eppic_makedumpfile.so
+%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
+install -m 755 makedumpfile-1.6.5/makedumpfile $RPM_BUILD_ROOT/sbin/makedumpfile
+install -m 644 makedumpfile-1.6.5/makedumpfile.8.gz $RPM_BUILD_ROOT/%{_mandir}/man8/makedumpfile.8.gz
+install -m 644 makedumpfile-1.6.5/makedumpfile.conf.5.gz $RPM_BUILD_ROOT/%{_mandir}/man5/makedumpfile.conf.5.gz
+install -m 644 makedumpfile-1.6.5/makedumpfile.conf $RPM_BUILD_ROOT/%{_sysconfdir}/makedumpfile.conf.sample
+install -m 755 makedumpfile-1.6.5/eppic_makedumpfile.so $RPM_BUILD_ROOT/%{_libdir}/eppic_makedumpfile.so
 mkdir -p $RPM_BUILD_ROOT/usr/share/makedumpfile/eppic_scripts/
-install -m 644 makedumpfile-1.6.4/eppic_scripts/* $RPM_BUILD_ROOT/usr/share/makedumpfile/eppic_scripts/
+install -m 644 makedumpfile-1.6.5/eppic_scripts/* $RPM_BUILD_ROOT/usr/share/makedumpfile/eppic_scripts/
 %endif
 
 %define remove_dracut_prefix() %(echo -n %1|sed 's/.*dracut-//g')
@@ -328,7 +317,7 @@ done
 %{_bindir}/*
 %{_datadir}/kdump
 %{_prefix}/lib/kdump
-%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64 %{arm}
+%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
 %{_sysconfdir}/makedumpfile.conf.sample
 %endif
 %config(noreplace,missingok) %{_sysconfdir}/sysconfig/kdump
@@ -355,14 +344,86 @@ done
 %doc supported-kdump-targets.txt
 %doc kdump-in-cluster-environment.txt
 %doc live-image-kdump-howto.txt
-%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64 %{arm}
+%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
 %{_libdir}/eppic_makedumpfile.so
 /usr/share/makedumpfile/
 %endif
 
 %changelog
-* Mon May 20 2019 Pablo Greco <pgreco@centosproject.org> - 2.0.17-28
-- Fix FTBFS on armhfp
+* Fri Aug  9 2019 Pingfan Liu <piliu@redhat.com> - 2.0.19-12
+- Don't forward and drop journalctl logs for fadump
+
+* Mon Aug  5 2019 Pingfan Liu <piliu@redhat.com> - 2.0.19-11
+- Drop switch root capability for non fadump initramfs
+
+* Mon Aug  5 2019 Pingfan Liu <piliu@redhat.com> - 2.0.19-10
+- Forward logs in kdump kernel to console directly
+
+* Fri Jul 19 2019 Pingfan Liu <piliu@redhat.com> - 2.0.19-9
+- kexec/arm64: Add support for handling zlib compressed (Image.gz) image
+- kexec/kexec-zlib.h: Add 'is_zlib_file()' helper function
+- kexec-uImage-arm64.c: Fix return value of uImage_arm64_probe()
+- kexec/kexec.c: Add the missing close() for fd used for kexec_file_load()
+
+* Sun Jul 14 2019 Pingfan Liu <piliu@redhat.com> - 2.0.19-8
+- kdump.sysconfig/x86_64: Disable HEST by default
+
+* Mon Jun 17 2019 Kairui Song <kasong@redhat.com> - 2.0.19-7
+- dracut-kdump-capture.service: Use OnFailureJobMode instead of deprecated OnFailureIsolate
+
+* Wed Jun 12 2019 Pingfan Liu <piliu@redhat.com> - 2.0.19-6
+- kexec-kdump-howto.txt: Add notes about device dump
+- Disable device dump by default
+
+* Mon Jun 10 2019 Pingfan Liu <piliu@redhat.com> - 2.0.19-5
+- kdumpctl: check for ssh path availability when rebuild
+- kdumpctl: Check kdump.conf for error when rebuild is called
+- makedumpfile: x86_64: Add support for AMD Secure Memory Encryption
+- aarch64/kdump.sysconfig: Make config options similar to x86_64
+
+* Mon May 27 2019 Pingfan Liu <piliu@redhat.com> - 2.0.19-4
+- kexec-kdump-howto.txt: Add document about encrypted targets
+- kexec-kdump-howto.txt: Add document about initramfs rebiuld
+- kexec-kdump-howto: Add note on setting correct value of kptr_restrict
+- doc: fix dead links in the file kexec-kdump-howto.txt
+- earlykdump: provide a prompt message after the rebuilding of kdump initramfs.
+- Get rid of duplicated strip_comments when reading config
+- mkdumprd: Improve the config reading logic
+- kdumpctl: don't always rebuild when extra_modules is set
+- kdumpctl: follow symlink when checking for modified files
+- fadump: leverage kernel support to re-regisgter FADump
+
+* Wed May 15 2019 Pingfan Liu <piliu@redhat.com> - 2.0.19-3
+- earlykdump: Add a note of final_action option to avoid crash loop
+- Add final_action option to kdump.conf
+- Add failure_action as alias of default and make default obsolete
+- earlykdump: warn when installed kernel version differs from dracut target
+- earlykdump: add more sanity check when generating initramfs
+- fadump: use the original initrd to rebuild fadump initrdfrom
+
+* Fri May 10 2019 Pingfan Liu <piliu@redhat.com> - 2.0.19-2
+- kdumpctl: Detect block device driver change for initramfs rebuild
+- Revert "kdumpctl: Rebuild initramfs if loaded kernel modules changed"
+- mkdumprd: allow spaces after 'path' config phrase with network dump setting
+- kexec.rules: create dedicated udev rules for ppc64
+- Revert "rhel-only/kexec.rules: create dedicated udev rules for ppc64"
+- rh-only makedumpfile/arm64: Add support for ARMv8.2-LVA (52-bit user-space VA support)
+
+* Mon Apr 22 2019 Pingfan Liu <piliu@redhat.com> - 2.0.19-1
+- kexec-tools: rebasing to 2.0.19
+- makedumpfile: upgrade to 1.6.5
+- kexec-tools: x86: Introduce a new option --reuse-video-type
+- makedumpfile: exclude pages that are logically offline
+- earlykdump: Fix failure when earlykdump is included by dracut
+- Update man page for new kdumpctl command: reload / rebuild
+- kdumpctl: add rebuild support
+- rhel-only/kexec.rules: create dedicated udev rules for ppc64
+
+* Mon Apr 15 2019 Pingfan Liu <piliu@redhat.com> - 2.0.17-30
+- Enable building with hardening flags
+
+* Fri Mar 15 2019 Pingfan Liu <piliu@redhat.com> - 2.0.17-29
+- add gating
 
 * Fri Feb 22 2019 Pingfan Liu <piliu@redhat.com> - 2.0.17-28
 
