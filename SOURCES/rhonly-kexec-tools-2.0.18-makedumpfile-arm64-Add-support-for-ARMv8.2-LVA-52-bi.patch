@@ -1,4 +1,3 @@
-From 54d6ee9d9d4ee807de32ad490040cbb9a3055a09 Mon Sep 17 00:00:00 2001
 From: Bhupesh Sharma <bhsharma@redhat.com>
 Date: Wed, 6 Feb 2019 12:31:29 +0530
 Subject: [PATCH] makedumpfile/arm64: Add support for ARMv8.2-LVA (52-bit
@@ -36,16 +35,17 @@ version D.a
 http://lists.infradead.org/pipermail/kexec/2019-February/022411.html
 
 Signed-off-by: Bhupesh Sharma <bhsharma@redhat.com>
+
 ---
  arch/arm64.c   | 109 ++++++++++++++++++++++++++++++++++++++++++---------------
  makedumpfile.c |   2 ++
  makedumpfile.h |   1 +
  3 files changed, 83 insertions(+), 29 deletions(-)
 
-diff --git a/makedumpfile-1.6.5/arch/arm64.c b/makedumpfile-1.6.5/arch/arm64.c
-index 053519359cbc..5fcf59d36fed 100644
---- a/makedumpfile-1.6.5/arch/arm64.c
-+++ b/makedumpfile-1.6.5/arch/arm64.c
+diff --git a/makedumpfile-1.6.6/arch/arm64.c b/makedumpfile-1.6.6/arch/arm64.c
+index 0535193..5fcf59d 100644
+--- a/makedumpfile-1.6.6/arch/arm64.c
++++ b/makedumpfile-1.6.6/arch/arm64.c
 @@ -41,6 +41,7 @@ typedef struct {
  
  static int pgtable_level;
@@ -198,11 +198,11 @@ index 053519359cbc..5fcf59d36fed 100644
  
  	return TRUE;
  }
-diff --git a/makedumpfile-1.6.5/makedumpfile.c b/makedumpfile-1.6.5/makedumpfile.c
-index 590f759c84f1..b9085247375e 100644
---- a/makedumpfile-1.6.5/makedumpfile.c
-+++ b/makedumpfile-1.6.5/makedumpfile.c
-@@ -2312,6 +2312,7 @@ write_vmcoreinfo_data(void)
+diff --git a/makedumpfile-1.6.6/makedumpfile.c b/makedumpfile-1.6.6/makedumpfile.c
+index d76a435..c8906b5 100644
+--- a/makedumpfile-1.6.6/makedumpfile.c
++++ b/makedumpfile-1.6.6/makedumpfile.c
+@@ -2313,6 +2313,7 @@ write_vmcoreinfo_data(void)
  
  	WRITE_NUMBER("HUGETLB_PAGE_DTOR", HUGETLB_PAGE_DTOR);
  #ifdef __aarch64__
@@ -210,26 +210,26 @@ index 590f759c84f1..b9085247375e 100644
  	WRITE_NUMBER("VA_BITS", VA_BITS);
  	WRITE_NUMBER_UNSIGNED("PHYS_OFFSET", PHYS_OFFSET);
  	WRITE_NUMBER_UNSIGNED("kimage_voffset", kimage_voffset);
-@@ -2717,6 +2718,7 @@ read_vmcoreinfo(void)
- 	READ_NUMBER("PAGE_OFFLINE_MAPCOUNT_VALUE", PAGE_OFFLINE_MAPCOUNT_VALUE);
+@@ -2719,6 +2720,7 @@ read_vmcoreinfo(void)
  	READ_NUMBER("phys_base", phys_base);
+ 	READ_NUMBER("KERNEL_IMAGE_SIZE", KERNEL_IMAGE_SIZE);
  #ifdef __aarch64__
 +	READ_NUMBER("MAX_USER_VA_BITS", MAX_USER_VA_BITS);
  	READ_NUMBER("VA_BITS", VA_BITS);
  	READ_NUMBER_UNSIGNED("PHYS_OFFSET", PHYS_OFFSET);
  	READ_NUMBER_UNSIGNED("kimage_voffset", kimage_voffset);
-diff --git a/makedumpfile-1.6.5/makedumpfile.h b/makedumpfile-1.6.5/makedumpfile.h
-index 5ad38e9ae40c..311ac05a28ab 100644
---- a/makedumpfile-1.6.5/makedumpfile.h
-+++ b/makedumpfile-1.6.5/makedumpfile.h
-@@ -1935,6 +1935,7 @@ struct number_table {
- 	long    HUGETLB_PAGE_DTOR;
+diff --git a/makedumpfile-1.6.6/makedumpfile.h b/makedumpfile-1.6.6/makedumpfile.h
+index 24b2f69..cccb52a 100644
+--- a/makedumpfile-1.6.6/makedumpfile.h
++++ b/makedumpfile-1.6.6/makedumpfile.h
+@@ -1937,6 +1937,7 @@ struct number_table {
  	long	phys_base;
+ 	long	KERNEL_IMAGE_SIZE;
  #ifdef __aarch64__
 +	long 	MAX_USER_VA_BITS;
  	long 	VA_BITS;
  	unsigned long	PHYS_OFFSET;
  	unsigned long	kimage_voffset;
 -- 
-2.7.4
+2.7.5
 
