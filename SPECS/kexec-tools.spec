@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.15
-Release: 33%{?dist}
+Release: 43%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -121,6 +121,9 @@ Patch722: kexec-tools-2.0.15-makedumpfile-when-refiltering-initialize-refiltered
 Patch723: kexec-tools-2.0.15-makedumpfile-Update-help-text-to-indicate-mem-usage-is-supp.patch
 Patch724: kexec-tools-2.0.15-makedumpfile-exclude-pages-that-are-logically-offline.patch
 Patch725: kexec-tools-2.0.15-makedumpfile-x86_64-Add-support-for-AMD-Secure-Memory-Encry.patch
+Patch726: kexec-tools-2.0.15-Limit-the-size-of-vmcore-dmesg.txt-to-2G.patch
+Patch727: kexec-tools-2.0.15-vmcore-dmesg-vmcore-dmesg.c-Fix-shifting-error-repor.patch
+Patch728: kexec-tools-2.0.15-makedumpfile-x86_64-Fix-incorrect-exclusion-by-e-option-wit.patch
 
 
 #
@@ -193,6 +196,9 @@ tar -z -x -v -f %{SOURCE25}
 %patch723 -p1
 %patch724 -p1
 %patch725 -p1
+%patch726 -p1
+%patch727 -p1
+%patch728 -p1
 
 
 %ifarch ppc
@@ -437,6 +443,42 @@ done
 %doc
 
 %changelog
+
+* Wed Oct 23 2019 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-43
+- module-setup: re-fix 99kdumpbase network dependency
+- kdumpctl: bail out immediately if host key verification failed
+
+* Mon Oct 14 2019 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-42
+- makedumpfile: x86_64: Fix incorrect exclusion by -e option with KASLR
+
+* Tue Sep 24 2019 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-41
+- kdumpctl: echo msg when waiting for connection
+
+* Thu Sep 19 2019 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-40
+- Doc: amend the man page of kdump.conf
+
+* Mon Sep 16 2019 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-39
+- vmcore-dmesg/vmcore-dmesg.c: Fix shifting error reported by cppcheck
+
+* Tue Sep 10 2019 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-38
+- Limit the size of vmcore-dmesg.txt to 2G
+- dracut-module-setup: fix bond ifcfg processing
+
+* Tue Sep 3 2019 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-37
+- dracut-module-setup: get localhost alias by manual
+- dracut-module-setup: filter out localhost for generic_fence_kdump
+- kdumpctl: distinguish the reason for ssh failure
+
+* Wed Aug 14 2019 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-36
+- kdumpctl: wait a while for network ready if dump target is ssh
+
+* Tue Aug 13 2019 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-35
+- dracut-module-setup.sh: skip alias of localhost in get_pcs_fence_kdump_nodes()
+
+* Tue Jul 30 2019 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-34
+- kdump.sysconfig/x86_64: Disable HEST by default
+- Introduce kdumpctl rebuild command and update document
+
 * Sat Jun 22 2019 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-33
 - makedumpfile: x86_64: Add support for AMD Secure Memory Encryption
   [Fix the Fix the patch to make sure makedumpfile-1.6.2/ path is used]

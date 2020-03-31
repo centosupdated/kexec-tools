@@ -188,7 +188,7 @@ rebuild_fadump_initrd()
 	# this file tells the initrd is fadump enabled
 	touch /tmp/fadump.initramfs
 	target_initrd_tmp="$TARGET_INITRD.tmp"
-	$MKDUMPRD $target_initrd_tmp --rebuild $TARGET_INITRD --kver $kdump_kver \
+	$MKDUMPRD $target_initrd_tmp --rebuild $DEFAULT_INITRD_BAK --kver $kdump_kver \
 		-i /tmp/fadump.initramfs /etc/fadump.initramfs
 	if [ $? != 0 ]; then
 		echo "mkdumprd: failed to rebuild initrd with fadump support" >&2
@@ -217,6 +217,11 @@ rebuild_kdump_initrd()
 
 rebuild_initrd()
 {
+	if [[ ! -w "$KDUMP_BOOTDIR" ]];then
+		echo "$KDUMP_BOOTDIR does not have write permission. Can not rebuild $TARGET_INITRD"
+		return 1
+	fi
+
 	if [ $DEFAULT_DUMP_MODE == "fadump" ]; then
 		rebuild_fadump_initrd
 	else
@@ -398,12 +403,17 @@ setup_initrd()
 	DEFAULT_INITRD_BAK="${KDUMP_BOOTDIR}/.initramfs-`uname -r`.img.default"
 	if [ $DEFAULT_DUMP_MODE == "fadump" ]; then
 		TARGET_INITRD="$DEFAULT_INITRD"
-		if [ ! -s "$TARGET_INITRD" ]; then
-			echo "Error: No initrd found to rebuild!"
-			return 1
-		fi
+
+		# backup initrd for reference before replacing it
+		# with fadump aware initrd
+		backup_default_initrd
 	else
 		TARGET_INITRD="${KDUMP_BOOTDIR}/initramfs-${kdump_kver}kdump.img"
+
+		# check if a backup of default initrd exists. If yes,
+		# it signifies a switch from fadump mode. So, restore
+		# the backed up default initrd.
+		restore_default_initrd
 	fi
 }
 
@@ -702,8 +712,6 @@ check_rebuild()
 		system_modified="1"
 	fi
 
-	handle_mode_switch
-
 	if [ $image_time -eq 0 ]; then
 		echo  -n "No kdump initial ramdisk found."; echo
 	elif [ "$capture_capable_initrd" == "0" ]; then
@@ -714,11 +722,6 @@ check_rebuild()
 		:
 	else
 		return 0
-	fi
-
-	if [[ ! -w "$KDUMP_BOOTDIR" ]];then
-		echo "$KDUMP_BOOTDIR does not have write permission. Can not rebuild $TARGET_INITRD"
-		return 1
 	fi
 
 	echo "Rebuilding $TARGET_INITRD"
@@ -820,13 +823,60 @@ check_ssh_config()
 	return 0
 }
 
+# ipv6 host address may takes a long time to be ready.
+# Instead of checking against ipv6 address, we just check the network reachable
+# by the return val of 'ssh'
+check_and_wait_network_ready()
+{
+	local start_time=$(date +%s)
+	local warn_once=1
+	local cur
+	local diff
+	local retval
+	local errmsg
+
+	while true; do
+		errmsg=$(ssh -i $SSH_KEY_LOCATION -o BatchMode=yes $DUMP_TARGET mkdir -p $SAVE_PATH 2>&1)
+		retval=$?
+
+		# ssh exits with the exit status of the remote command or with 255 if an error occurred
+		if [ $retval -eq 0 ]; then
+			return 0
+		elif [ $retval -ne 255 ]; then
+			echo "Could not create $DUMP_TARGET:$SAVE_PATH, you should check the privilege on server side"  >&2
+			return 1
+		fi
+
+		# if server removes the authorized_keys or, no /root/.ssh/kdump_id_rsa
+		echo $errmsg | grep -q "Permission denied\|No such file or directory\|Host key verification failed"
+		if [ $? -eq 0 ]; then
+			echo "Could not create $DUMP_TARGET:$SAVE_PATH, you probably need to run \"kdumpctl propagate\""  >&2
+			return 1
+		fi
+
+		if [ $warn_once -eq 1 ]; then
+			echo "Network dump target is not usable, waiting for it to be ready"
+			warn_once=0
+		fi
+		echo -n .
+
+		cur=$(date +%s)
+		let "diff = $cur - $start_time"
+		# 60s time out
+		if [ $diff -gt 180 ]; then
+			break;
+		fi
+		sleep 1
+	done
+
+	echo "Could not create $DUMP_TARGET:$SAVE_PATH, ipaddr is not ready yet. You should check network connection"  >&2
+	return 1
+}
+
 check_ssh_target()
 {
-	local _ret
-	ssh -q -i $SSH_KEY_LOCATION -o BatchMode=yes $DUMP_TARGET mkdir -p $SAVE_PATH
-	_ret=$?
-	if [ $_ret -ne 0 ]; then
-		echo "Could not create $DUMP_TARGET:$SAVE_PATH, you probably need to run \"kdumpctl propagate\""  >&2
+	check_and_wait_network_ready
+	if [ $? -ne 0 ]; then
 		return 1
 	fi
 	return 0
@@ -874,20 +924,6 @@ show_reserved_mem()
     local mem_mb=$(expr $mem / 1024 / 1024)
 
     echo "Reserved "$mem_mb"MB memory for crash kernel"
-}
-
-handle_mode_switch()
-{
-	if [ "$DEFAULT_DUMP_MODE" == "fadump" ]; then
-		# backup initrd for reference before replacing it
-		# with fadump aware initrd
-		backup_default_initrd
-	else
-		# check if a backup of default initrd exists. If yes,
-		# it signifies a switch from fadump mode. So, restore
-		# the backed up default initrd.
-		restore_default_initrd
-	fi
 }
 
 check_current_fadump_status()
@@ -1320,6 +1356,28 @@ stop()
 	return 0
 }
 
+rebuild() {
+	check_config
+	if [ $? -ne 0 ]; then
+		return 1
+	fi
+
+	if check_ssh_config; then
+		if ! check_ssh_target; then
+			return 1
+		fi
+	fi
+
+	setup_initrd
+	if [ $? -ne 0 ]; then
+		return 1
+	fi
+
+	echo "Rebuilding $TARGET_INITRD"
+	rebuild_initrd
+	return $?
+}
+
 if [ ! -f "$KDUMP_CONFIG_FILE" ]; then
 	echo "Error: No kdump config file found!"  >&2
 	exit 1
@@ -1364,6 +1422,9 @@ main ()
 		stop
 		start
 		;;
+	  rebuild)
+		rebuild
+		;;
 	  condrestart)
 		;;
 	  propagate)
@@ -1373,7 +1434,7 @@ main ()
 		show_reserved_mem
 		;;
 	  *)
-		echo $"Usage: $0 {start|stop|status|restart|reload|propagate|showmem}"
+		echo $"Usage: $0 {start|stop|status|restart|reload|rebuild|propagate|showmem}"
 		exit 1
 	esac
 }
