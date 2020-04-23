@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 9%{?dist}
+Release: 14%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -104,6 +104,13 @@ Patch610: kexec-tools-2.0.20-makedumpfile-Increase-SECTION_MAP_LAST_BIT-to-4.pat
 Patch611: kexec-tools-2.0.20-makedumpfile-Fix-off-by-one-issue-in-exclude_nodata_pages.patch
 Patch612: rhelonly-kexec-tools-2.0.20-makedumpfile-remove-lebl.patch
 Patch613: kexec-tools-2.0.20-makedumpfile-assign-bitmap1-2-fd-for-subprocess-in-non-cycl.patch
+Patch614: kexec-tools-2.0.20-kexec-add-variant-helper-functions-for-handling-memo.patch
+Patch615: kexec-tools-2.0.20-arm64-kexec-allocate-memory-space-avoiding-reserved-.patch
+Patch616: kexec-tools-2.0.20-arm64-kdump-deal-with-a-lot-of-resource-entries-in-p.patch
+Patch617: kexec-tools-2.0.20-makedumpfile-arm64-fix-get_kaslr_offset_arm64-to-return-kas.patch
+Patch618: kexec-tools-2.0.20-makedumpfile-Generalize-get_kaslr_offset_arm64-for-other-ar.patch
+Patch619: kexec-tools-2.0.20-makedumpfile-Pass-0-to-get_kaslr_offset-in-find_kaslr_offse.patch
+Patch620: kexec-tools-2.0.20-makedumpfile-s390-Use-get_kaslr_offset_general-for-s390x.patch
 
 %description
 kexec-tools provides /usr/sbin/kexec binary that facilitates a new
@@ -132,6 +139,13 @@ tar -z -x -v -f %{SOURCE19}
 %patch611 -p1
 %patch612 -p1
 %patch613 -p1
+%patch614 -p1
+%patch615 -p1
+%patch616 -p1
+%patch617 -p1
+%patch618 -p1
+%patch619 -p1
+%patch620 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -357,6 +371,23 @@ done
 %endif
 
 %changelog
+* Tue Feb 18 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-14
+- kexec-tools/module-setup: Ensure eth devices get IP address for VLAN
+
+* Wed Feb 12 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-13
+- Add document to declare FCoE support
+
+* Wed Feb 12 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-12
+- powerpc: enable the scripts to capture dump on POWERNV platform
+
+* Tue Feb  4 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-11
+- s390: Use get_kaslr_offset_general() for s390x
+
+* Fri Jan 10 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-10
+- arm64: kdump: deal with a lot of resource entries in /proc/iomem
+- arm64: kexec: allocate memory space avoiding reserved regions
+- kexec: add variant helper functions for handling memory regions
+
 * Thu Dec 12 2019 Pingfan Liu <piliu@redhat.com> - 2.0.20-9
 - makedumpfile: assign bitmap1/2 fd for subprocess in non-cyclic mode
 
