@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 17%{?dist}
+Release: 18%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -110,6 +110,7 @@ Patch703: kexec-tools-2.0.20-makedumpfile-PATCH-Introduce-check-params-option.pa
 Patch704: kexec-tools-2.0.20-makedumpfile-PATCH-Makefile-Fix-build-errors-in-static-build.patch
 Patch705: kexec-tools-2.0.20-makedumpfile-PATCH-Align-PMD_SECTION_MASK-with-PHYS_MASK.patch
 Patch706: kexec-tools-2.0.20-makedumpfile-PATCH-Fix-cd_header-offset-overflow-with-large-pfn.patch
+Patch707: kexec-tools-2.0.20-makedumpfile-PATCH-Avoid-false-positive-failure-in-mem_seciton-va.patch
 
 
 %description
@@ -143,6 +144,7 @@ tar -z -x -v -f %{SOURCE19}
 %patch704 -p1
 %patch705 -p1
 %patch706 -p1
+%patch707 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -368,6 +370,9 @@ done
 %endif
 
 %changelog
+* Mon May 11 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-18
+- makedumpfile: Avoid false-positive failure in mem_seciton validation
+
 * Tue Apr 21 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-17
 - mkdumprd: Use makedumpfile --check-params option
 
