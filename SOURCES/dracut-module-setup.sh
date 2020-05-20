@@ -24,7 +24,7 @@ depends() {
         _dep="$_dep drm"
     fi
 
-    if is_generic_fence_kdump -o is_pcs_fence_kdump; then
+    if is_generic_fence_kdump || is_pcs_fence_kdump; then
         _dep="$_dep network"
     fi
 
@@ -252,10 +252,10 @@ kdump_setup_vlan() {
         exit 1
     elif kdump_is_bond "$_phydev"; then
         kdump_setup_bond "$_phydev"
-        echo " vlan=$_netdev:$_phydev" > ${initdir}/etc/cmdline.d/43vlan.conf
+        echo " vlan=$(kdump_setup_ifname $_netdev):$_phydev" > ${initdir}/etc/cmdline.d/43vlan.conf
     else
         _kdumpdev="$(kdump_setup_ifname $_phydev)"
-        echo " vlan=$_netdev:$_kdumpdev ifname=$_kdumpdev:$_netmac" > ${initdir}/etc/cmdline.d/43vlan.conf
+        echo " vlan=$(kdump_setup_ifname $_netdev):$_kdumpdev ifname=$_kdumpdev:$_netmac" > ${initdir}/etc/cmdline.d/43vlan.conf
     fi
 }
 
@@ -476,16 +476,18 @@ kdump_install_conf() {
     rm -f ${initdir}/tmp/$$-kdump.conf
 }
 
-# Default sysctl parameters should suffice for kdump kernel.
-# Remove custom configurations sysctl.conf & sysctl.d/*
-remove_sysctl_conf() {
-
+# Remove user custom configurations sysctl.conf & sysctl.d/*
+# and apply some optimization for kdump
+overwrite_sysctl_conf() {
     # As custom configurations like vm.min_free_kbytes can lead
     # to OOM issues in kdump kernel, avoid them
     rm -f "${initdir}/etc/sysctl.conf"
     rm -rf "${initdir}/etc/sysctl.d"
     rm -rf "${initdir}/run/sysctl.d"
     rm -rf "${initdir}/usr/lib/sysctl.d"
+
+    mkdir -p "${initdir}/etc/sysctl.d"
+    echo "vm.zone_reclaim_mode = 3" > "${initdir}/etc/sysctl.d/99-zone-reclaim.conf"
 }
 
 kdump_iscsi_get_rec_val() {
@@ -633,7 +635,8 @@ get_alias() {
     ips=$(hostname -I)
     for ip in $ips
     do
-            entries=$(grep $ip /etc/hosts | awk '{ $1=$2=""; print $0 }')
+            # in /etc/hosts, alias can come at the 2nd column
+            entries=$(grep $ip /etc/hosts | awk '{ $1=""; print $0 }')
             if [ $? -eq 0 ]; then
                     alias_set="$alias_set $entries"
             fi
@@ -662,6 +665,7 @@ is_localhost() {
 get_pcs_fence_kdump_nodes() {
     local nodes
 
+    pcs cluster sync > /dev/null 2>&1 && pcs cluster cib-upgrade > /dev/null 2>&1
     # get cluster nodes from cluster cib, get interface and ip address
     nodelist=`pcs cluster cib | xmllint --xpath "/cib/status/node_state/@uname" -`
 
@@ -763,7 +767,7 @@ install() {
     local arch
 
     kdump_install_conf
-    remove_sysctl_conf
+    overwrite_sysctl_conf
 
     # Onlining secondary cpus breaks kdump completely on KVM on Power hosts
     # Though we use maxcpus=1 by default but 40-redhat.rules will bring up all
