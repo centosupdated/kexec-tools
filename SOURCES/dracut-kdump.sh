@@ -177,6 +177,7 @@ read_kdump_conf()
             [ -n "$config_val" ] && add_dump_code "dump_fs $config_val"
             ;;
         ext[234]|xfs|btrfs|minix|nfs)
+            config_val=$(get_mntpoint_from_target "$config_val")
             add_dump_code "dump_fs $config_val"
             ;;
         raw)

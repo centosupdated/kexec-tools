@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 18%{?dist}
+Release: 24%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -33,6 +33,7 @@ Source27: early-kdump-howto.txt
 Source28: supported-kdump-targets.txt
 Source29: kdump-udev-throttler
 Source30: kdump.sysconfig.aarch64
+Source31: fadump-howto.txt
 
 #######################################
 # These are sources for mkdumpramfs
@@ -169,9 +170,10 @@ cp %{SOURCE21} .
 cp %{SOURCE26} .
 cp %{SOURCE27} .
 cp %{SOURCE28} .
+cp %{SOURCE31} .
 
 make
-%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64 %{arm}
+%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
 make -C eppic/libeppic
 make -C makedumpfile-1.6.7 LINKTYPE=dynamic USELZO=on USESNAPPY=on
 make -C makedumpfile-1.6.7 LDFLAGS="$LDFLAGS -I../eppic/libeppic -L../eppic/libeppic" eppic_makedumpfile.so
@@ -224,7 +226,7 @@ install -m 644 %{SOURCE15} $RPM_BUILD_ROOT%{_mandir}/man5/kdump.conf.5
 install -m 644 %{SOURCE16} $RPM_BUILD_ROOT%{_unitdir}/kdump.service
 install -m 755 -D %{SOURCE22} $RPM_BUILD_ROOT%{_prefix}/lib/systemd/system-generators/kdump-dep-generator.sh
 
-%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64 %{arm}
+%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
 install -m 755 makedumpfile-1.6.7/makedumpfile $RPM_BUILD_ROOT/usr/sbin/makedumpfile
 install -m 644 makedumpfile-1.6.7/makedumpfile.8.gz $RPM_BUILD_ROOT/%{_mandir}/man8/makedumpfile.8.gz
 install -m 644 makedumpfile-1.6.7/makedumpfile.conf.5.gz $RPM_BUILD_ROOT/%{_mandir}/man5/makedumpfile.conf.5.gz
@@ -337,7 +339,7 @@ done
 %{_bindir}/*
 %{_datadir}/kdump
 %{_prefix}/lib/kdump
-%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64 %{arm}
+%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
 %{_sysconfdir}/makedumpfile.conf.sample
 %endif
 %config(noreplace,missingok) %{_sysconfdir}/sysconfig/kdump
@@ -361,15 +363,61 @@ done
 %doc TODO
 %doc kexec-kdump-howto.txt
 %doc early-kdump-howto.txt
+%doc fadump-howto.txt
 %doc supported-kdump-targets.txt
 %doc kdump-in-cluster-environment.txt
 %doc live-image-kdump-howto.txt
-%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64 %{arm}
+%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
 %{_libdir}/eppic_makedumpfile.so
 /usr/share/makedumpfile/
 %endif
 
 %changelog
+* Thu Jun 4 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-24
+- fadump: update fadump-howto.txt with some more troubleshooting help
+
+* Wed Jun 3 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-23
+- fadump-howto.txt: source it in spec file
+
+* Mon Jun 1 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-22
+- mkdumprd: Use DUMP_TARGET which printing error message during ssh
+
+* Mon Jun 1 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-21
+- Don't inherit swiotlb parameter form 1st kernel by default
+- Add a new option 'rd.znet_ifname' in order to use it in udev rules
+- kdump.sysconfig: Remove the option 'log_buf_len' from kdump command line
+- kdump-error-handler.service: Remove ExecStopPost
+- module-setup.sh: Add "rd.neednet" parameter if network is needed
+
+* Thu May 28 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-20
+- Update docs for the new noauto dump target support
+- kexec-kdump-howto.txt: Add some format to the document
+- mkdumprd: generate usable kdump initramfs even target is not mounted
+- Use get_mount_info to replace findmnt calls
+- kdump-lib.sh: add fstab failback helper for getting mount info
+- Allow calling mkdumprd from kdumpctl even if targat not mounted
+- Add a is_mounted helper
+- Introduce get_kdump_mntpoint_from_target and fix duplicated /
+- Doc: Improves the early-kdump-howto.txt document in several points
+- Doc: Add --force option to step 2 in early-kdump-howto.txt
+- Doc: Fix typo in early-kdump-howto.txt
+- Remove adjust_bind_mount_path call
+- No longer treat atomic/silverblue specially
+- mkdumprd: Simplify handling of user specified target
+- mkdumprd: Use get_save_path instead of parsing config
+- Remove is_dump_target_configured
+- Always use get_save_path to get the 'path' option
+- kdump-lib: Don't abuse echo, and clean up
+- mkdumprd: Fix dracut args parsing
+- mkdumprd: simplify dracut args parsing
+
+* Thu May 21 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-19
+- dracut-module-setup.sh: improve get_alias()
+- fadump: update fadump-howto.txt with some troubleshooting help
+- Append both nofail and x-systemd.before to kdump mount target
+- Partially Revert "Don't mount the dump target unless needed"
+- Don't unmount the dump target just after saving vmcore
+
 * Mon May 11 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-18
 - makedumpfile: Avoid false-positive failure in mem_seciton validation
 

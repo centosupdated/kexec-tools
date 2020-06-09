@@ -471,17 +471,7 @@ check_dump_fs_modified()
 		fi
 	fi
 
-	if ! findmnt $_target >/dev/null; then
-		echo "Dump target $_target is probably not mounted."
-		return 2
-	fi
-
-	if [[ "$_target" = "$(get_root_fs_device)" ]]; then
-		_new_mntpoint="/sysroot"
-	else
-		_new_mntpoint="/kdumproot/$(get_mntpoint_from_target $_target)"
-	fi
-
+	_new_mntpoint="$(get_kdump_mntpoint_from_target $_target)"
 	_dracut_args=$(lsinitrd $TARGET_INITRD -f usr/lib/dracut/build-parameter.txt)
 	if [[ -z "$_dracut_args" ]];then
 		echo "Warning: No dracut arguments found in initrd"
@@ -887,15 +877,6 @@ save_raw()
 	return 0
 }
 
-is_dump_target_configured()
-{
-	local _target
-
-	_target=$(egrep "^ext[234]|^xfs|^btrfs|^minix|^raw|^ssh|^nfs" /etc/kdump.conf)
-
-	[ -n "$_target" ]
-}
-
 local_fs_dump_target()
 {
 	local _target
@@ -910,11 +891,15 @@ path_to_be_relabeled()
 {
 	local _path _target _mnt="/" _rmnt
 
-	if is_dump_target_configured; then
+	if is_user_configured_dump_target; then
+		if is_mount_in_dracut_args; then
+		    return;
+		fi
+
 		_target=$(local_fs_dump_target)
 		if [[ -n "$_target" ]]; then
-			_mnt=$(findmnt -k -f -n -r -o TARGET $_target)
-			if [ -z "$_mnt" ]; then
+			_mnt=$(get_mntpoint_from_target $_target)
+			if ! is_mounted "$_mnt"; then
 				return
 			fi
 		else
@@ -922,9 +907,6 @@ path_to_be_relabeled()
 		fi
 	fi
 
-	if is_mount_in_dracut_args; then
-		return;
-	fi
 	_path=$(get_save_path)
 	# if $_path is masked by other mount, we will not relabel it.
 	_rmnt=$(df $_mnt/$_path 2>/dev/null | tail -1 | awk '{ print $NF }')
