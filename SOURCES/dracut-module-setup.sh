@@ -48,20 +48,6 @@ depends() {
     return 0
 }
 
-kdump_get_persistent_dev() {
-    local dev="${1//\"/}"
-
-    case "$dev" in
-    UUID=*)
-        dev=`blkid -U "${dev#UUID=}"`
-        ;;
-    LABEL=*)
-        dev=`blkid -L "${dev#LABEL=}"`
-        ;;
-    esac
-    echo $(get_persistent_dev "$dev")
-}
-
 kdump_is_bridge() {
      [ -d /sys/class/net/"$1"/bridge ]
 }
@@ -388,6 +374,29 @@ kdump_install_net() {
     fi
 }
 
+# install etc/kdump/pre.d and /etc/kdump/post.d
+kdump_install_pre_post_conf() {
+    if [ -d /etc/kdump/pre.d ]; then
+        for file in /etc/kdump/pre.d/*; do
+            if [ -x "$file" ]; then
+                dracut_install $file
+            else
+               echo "$file is not executable"
+            fi
+        done
+    fi
+
+    if [ -d /etc/kdump/post.d ]; then
+        for file in /etc/kdump/post.d/*; do
+            if [ -x "$file" ]; then
+                dracut_install $file
+            else
+                echo "$file is not executable"
+            fi
+        done
+    fi
+}
+
 default_dump_target_install_conf()
 {
     local _target _fstype
@@ -452,6 +461,8 @@ kdump_install_conf() {
             ;;
         esac
     done <<< "$(read_strip_comments /etc/kdump.conf)"
+
+    kdump_install_pre_post_conf
 
     default_dump_target_install_conf
 
