@@ -1,8 +1,8 @@
 #!/bin/sh
 
 # continue here only if we have to save dump.
-if [ -f /etc/fadump.initramfs ] && [ ! -f /proc/device-tree/rtas/ibm,kernel-dump ]; then
-	exit 0
+if [ -f /etc/fadump.initramfs ] && [ ! -f /proc/device-tree/rtas/ibm,kernel-dump ] && [ ! -f /proc/device-tree/ibm,opal/dump/mpipl-boot ]; then
+    exit 0
 fi
 
 exec &> /dev/console
@@ -30,15 +30,49 @@ do_dump()
 
 do_kdump_pre()
 {
+    local _ret
+
     if [ -n "$KDUMP_PRE" ]; then
         "$KDUMP_PRE"
+        _ret=$?
+        if [ $_ret -ne 0 ]; then
+            echo "kdump: $KDUMP_PRE exited with $_ret status"
+            return $_ret
+        fi
     fi
+
+    if [ -d /etc/kdump/pre.d ]; then
+        for file in /etc/kdump/pre.d/*; do
+            "$file"
+            _ret=$?
+            if [ $_ret -ne 0 ]; then
+                echo "kdump: $file exited with $_ret status"
+            fi
+        done
+    fi
+    return 0
 }
 
 do_kdump_post()
 {
+    local _ret
+
+    if [ -d /etc/kdump/post.d ]; then
+        for file in /etc/kdump/post.d/*; do
+            "$file" "$1"
+            _ret=$?
+            if [ $_ret -ne 0 ]; then
+                echo "kdump: $file exited with $_ret status"
+            fi
+        done
+    fi
+
     if [ -n "$KDUMP_POST" ]; then
         "$KDUMP_POST" "$1"
+        _ret=$?
+        if [ $_ret -ne 0 ]; then
+            echo "kdump: $KDUMP_POST exited with $_ret status"
+        fi
     fi
 }
 
@@ -81,6 +115,7 @@ dump_ssh()
     ssh -q $_opt $_host mkdir -p $_dir || return 1
 
     save_vmcore_dmesg_ssh ${DMESG_COLLECTOR} ${_dir} "${_opt}" $_host
+    save_opalcore_ssh ${_dir} "${_opt}" $_host
 
     echo "kdump: saving vmcore"
 
@@ -93,6 +128,32 @@ dump_ssh()
     fi
 
     echo "kdump: saving vmcore complete"
+    return 0
+}
+
+save_opalcore_ssh() {
+    local _path=$1
+    local _opts="$2"
+    local _location=$3
+
+    if [ ! -f $OPALCORE ]; then
+        # Check if we are on an old kernel that uses a different path
+        if [ -f /sys/firmware/opal/core ]; then
+            OPALCORE="/sys/firmware/opal/core"
+        else
+            return 0
+        fi
+    fi
+
+    echo "kdump: saving opalcore"
+    scp $_opts $OPALCORE $_location:$_path/opalcore-incomplete
+    if [ $? -ne 0 ]; then
+        echo "kdump: saving opalcore failed"
+       return 1
+    fi
+
+    ssh $_opts $_location mv $_path/opalcore-incomplete $_path/opalcore
+    echo "kdump: saving opalcore complete"
     return 0
 }
 
@@ -147,9 +208,13 @@ read_kdump_conf()
         case "$config_opt" in
         dracut_args)
             config_val=$(get_dracut_args_target "$config_val")
-            [ -n "$config_val" ] && add_dump_code "dump_fs $config_val"
+            if [ -n "$config_val" ]; then
+                config_val=$(get_mntpoint_from_target "$config_val")
+                add_dump_code "dump_fs $config_val"
+            fi
             ;;
         ext[234]|xfs|btrfs|minix|nfs)
+            config_val=$(get_mntpoint_from_target "$config_val")
             add_dump_code "dump_fs $config_val"
             ;;
         raw)

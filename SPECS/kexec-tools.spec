@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 9%{?dist}
+Release: 29%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -13,7 +13,7 @@ Source4: kdump.sysconfig.i386
 Source5: kdump.sysconfig.ppc64
 Source7: mkdumprd
 Source8: kdump.conf
-Source9: http://downloads.sourceforge.net/project/makedumpfile/makedumpfile/1.6.6/makedumpfile-1.6.6.tar.gz
+Source9: http://downloads.sourceforge.net/project/makedumpfile/makedumpfile/1.6.7/makedumpfile-1.6.7.tar.gz
 Source10: kexec-kdump-howto.txt
 Source12: mkdumprd.8
 Source13: 98-kexec.rules
@@ -33,6 +33,7 @@ Source27: early-kdump-howto.txt
 Source28: supported-kdump-targets.txt
 Source29: kdump-udev-throttler
 Source30: kdump.sysconfig.aarch64
+Source31: fadump-howto.txt
 
 #######################################
 # These are sources for mkdumpramfs
@@ -94,16 +95,24 @@ ExcludeArch: i686
 Patch601: rhelonly-kexec-tools-2.0.16-koji-build-fail-workaround.patch
 Patch602: rhelonly-kexec-tools-2.0.18-eppic-fix-issues-with-hardening-flags.patch
 Patch603: rhonly-kexec-tools-2.0.18-makedumpfile-arm64-Add-support-for-ARMv8.2-LVA-52-bi.patch
-Patch604: kexec-tools-2.0.20-makedumpfile-x86_64-Fix-incorrect-exclusion-by-e-option-wit.patch
-Patch605: kexec-tools-2.0.20-Cleanup-remove-the-read_elf_kcore.patch
-Patch606: kexec-tools-2.0.20-Fix-an-error-definition-about-the-variable-fname.patch
-Patch607: kexec-tools-2.0.20-Cleanup-move-it-back-from-util_lib-elf_info.c.patch
-Patch608: kexec-tools-2.0.20-Limit-the-size-of-vmcore-dmesg.txt-to-2G.patch
-Patch609: kexec-tools-2.0.20-vmcore-dmesg-vmcore-dmesg.c-Fix-shifting-error-repor.patch
-Patch610: kexec-tools-2.0.20-makedumpfile-Increase-SECTION_MAP_LAST_BIT-to-4.patch
-Patch611: kexec-tools-2.0.20-makedumpfile-Fix-off-by-one-issue-in-exclude_nodata_pages.patch
-Patch612: rhelonly-kexec-tools-2.0.20-makedumpfile-remove-lebl.patch
-Patch613: kexec-tools-2.0.20-makedumpfile-assign-bitmap1-2-fd-for-subprocess-in-non-cycl.patch
+Patch604: kexec-tools-2.0.20-Cleanup-remove-the-read_elf_kcore.patch
+Patch605: kexec-tools-2.0.20-Fix-an-error-definition-about-the-variable-fname.patch
+Patch606: kexec-tools-2.0.20-Cleanup-move-it-back-from-util_lib-elf_info.c.patch
+Patch607: kexec-tools-2.0.20-Limit-the-size-of-vmcore-dmesg.txt-to-2G.patch
+Patch608: kexec-tools-2.0.20-vmcore-dmesg-vmcore-dmesg.c-Fix-shifting-error-repor.patch
+Patch609: kexec-tools-2.0.20-kexec-add-variant-helper-functions-for-handling-memo.patch
+Patch610: kexec-tools-2.0.20-arm64-kexec-allocate-memory-space-avoiding-reserved-.patch
+Patch611: kexec-tools-2.0.20-arm64-kdump-deal-with-a-lot-of-resource-entries-in-p.patch
+
+# Patches 701 onward for makedumpfile
+Patch701: kexec-tools-2.0.20-makedumpfile-PATCH-Remove-duplicated-variable-definitions.patch
+Patch702: kexec-tools-2.0.20-makedumpfile-PATCH-cope-with-not-present-mem-section.patch
+Patch703: kexec-tools-2.0.20-makedumpfile-PATCH-Introduce-check-params-option.patch
+Patch704: kexec-tools-2.0.20-makedumpfile-PATCH-Makefile-Fix-build-errors-in-static-build.patch
+Patch705: kexec-tools-2.0.20-makedumpfile-PATCH-Align-PMD_SECTION_MASK-with-PHYS_MASK.patch
+Patch706: kexec-tools-2.0.20-makedumpfile-PATCH-Fix-cd_header-offset-overflow-with-large-pfn.patch
+Patch707: kexec-tools-2.0.20-makedumpfile-PATCH-Avoid-false-positive-failure-in-mem_seciton-va.patch
+
 
 %description
 kexec-tools provides /usr/sbin/kexec binary that facilitates a new
@@ -130,8 +139,13 @@ tar -z -x -v -f %{SOURCE19}
 %patch609 -p1
 %patch610 -p1
 %patch611 -p1
-%patch612 -p1
-%patch613 -p1
+%patch701 -p1
+%patch702 -p1
+%patch703 -p1
+%patch704 -p1
+%patch705 -p1
+%patch706 -p1
+%patch707 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -156,12 +170,13 @@ cp %{SOURCE21} .
 cp %{SOURCE26} .
 cp %{SOURCE27} .
 cp %{SOURCE28} .
+cp %{SOURCE31} .
 
 make
 %ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
 make -C eppic/libeppic
-make -C makedumpfile-1.6.6 LINKTYPE=dynamic USELZO=on USESNAPPY=on
-make -C makedumpfile-1.6.6 LDFLAGS="$LDFLAGS -I../eppic/libeppic -L../eppic/libeppic" eppic_makedumpfile.so
+make -C makedumpfile-1.6.7 LINKTYPE=dynamic USELZO=on USESNAPPY=on
+make -C makedumpfile-1.6.7 LDFLAGS="$LDFLAGS -I../eppic/libeppic -L../eppic/libeppic" eppic_makedumpfile.so
 %endif
 
 %install
@@ -212,13 +227,13 @@ install -m 644 %{SOURCE16} $RPM_BUILD_ROOT%{_unitdir}/kdump.service
 install -m 755 -D %{SOURCE22} $RPM_BUILD_ROOT%{_prefix}/lib/systemd/system-generators/kdump-dep-generator.sh
 
 %ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
-install -m 755 makedumpfile-1.6.6/makedumpfile $RPM_BUILD_ROOT/usr/sbin/makedumpfile
-install -m 644 makedumpfile-1.6.6/makedumpfile.8.gz $RPM_BUILD_ROOT/%{_mandir}/man8/makedumpfile.8.gz
-install -m 644 makedumpfile-1.6.6/makedumpfile.conf.5.gz $RPM_BUILD_ROOT/%{_mandir}/man5/makedumpfile.conf.5.gz
-install -m 644 makedumpfile-1.6.6/makedumpfile.conf $RPM_BUILD_ROOT/%{_sysconfdir}/makedumpfile.conf.sample
-install -m 755 makedumpfile-1.6.6/eppic_makedumpfile.so $RPM_BUILD_ROOT/%{_libdir}/eppic_makedumpfile.so
+install -m 755 makedumpfile-1.6.7/makedumpfile $RPM_BUILD_ROOT/usr/sbin/makedumpfile
+install -m 644 makedumpfile-1.6.7/makedumpfile.8.gz $RPM_BUILD_ROOT/%{_mandir}/man8/makedumpfile.8.gz
+install -m 644 makedumpfile-1.6.7/makedumpfile.conf.5.gz $RPM_BUILD_ROOT/%{_mandir}/man5/makedumpfile.conf.5.gz
+install -m 644 makedumpfile-1.6.7/makedumpfile.conf $RPM_BUILD_ROOT/%{_sysconfdir}/makedumpfile.conf.sample
+install -m 755 makedumpfile-1.6.7/eppic_makedumpfile.so $RPM_BUILD_ROOT/%{_libdir}/eppic_makedumpfile.so
 mkdir -p $RPM_BUILD_ROOT/usr/share/makedumpfile/eppic_scripts/
-install -m 644 makedumpfile-1.6.6/eppic_scripts/* $RPM_BUILD_ROOT/usr/share/makedumpfile/eppic_scripts/
+install -m 644 makedumpfile-1.6.7/eppic_scripts/* $RPM_BUILD_ROOT/usr/share/makedumpfile/eppic_scripts/
 %endif
 
 %define remove_dracut_prefix() %(echo -n %1|sed 's/.*dracut-//g')
@@ -348,6 +363,7 @@ done
 %doc TODO
 %doc kexec-kdump-howto.txt
 %doc early-kdump-howto.txt
+%doc fadump-howto.txt
 %doc supported-kdump-targets.txt
 %doc kdump-in-cluster-environment.txt
 %doc live-image-kdump-howto.txt
@@ -357,6 +373,101 @@ done
 %endif
 
 %changelog
+* Wed Jun 24 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-29
+- mkdumprd: Improve the error message for umounted dump target
+
+* Wed Jun 24 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-28
+- mkdumprd: Fix nfs detection in to_mount
+- Always wrap up call to dracut get_persistent_dev function
+- man: improve description about /etc/kdump/{pre.d,post.d}interface
+
+* Tue Jun 16 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-27
+- kdump-lib: switch to the kexec_file_load() syscall on x86_64 by default
+
+* Mon Jun 15 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-26
+- Fix kdump failure when mount target specified by dracut_args
+- mkdumprd: Fix dracut error on multiple extra_modules
+
+* Mon Jun 15 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-25
+- kdump.conf: Specify /etc/kdump/{pre.d,post.d}interface
+- dracut-kdump.sh: Execute the binary and script filesin /etc/kdump/{pre.d,post.d}
+- kdumpctl: Check the update of the binary and script files in /etc/kdump/{pre.d,post.d}
+- dracut-module-setup.sh: Install files under /etc/kdump/{pre.d,post.d} into kdump initramfs
+
+* Thu Jun 4 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-24
+- fadump: update fadump-howto.txt with some more troubleshooting help
+
+* Wed Jun 3 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-23
+- fadump-howto.txt: source it in spec file
+
+* Mon Jun 1 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-22
+- mkdumprd: Use DUMP_TARGET which printing error message during ssh
+
+* Mon Jun 1 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-21
+- Don't inherit swiotlb parameter form 1st kernel by default
+- Add a new option 'rd.znet_ifname' in order to use it in udev rules
+- kdump.sysconfig: Remove the option 'log_buf_len' from kdump command line
+- kdump-error-handler.service: Remove ExecStopPost
+- module-setup.sh: Add "rd.neednet" parameter if network is needed
+
+* Thu May 28 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-20
+- Update docs for the new noauto dump target support
+- kexec-kdump-howto.txt: Add some format to the document
+- mkdumprd: generate usable kdump initramfs even target is not mounted
+- Use get_mount_info to replace findmnt calls
+- kdump-lib.sh: add fstab failback helper for getting mount info
+- Allow calling mkdumprd from kdumpctl even if targat not mounted
+- Add a is_mounted helper
+- Introduce get_kdump_mntpoint_from_target and fix duplicated /
+- Doc: Improves the early-kdump-howto.txt document in several points
+- Doc: Add --force option to step 2 in early-kdump-howto.txt
+- Doc: Fix typo in early-kdump-howto.txt
+- Remove adjust_bind_mount_path call
+- No longer treat atomic/silverblue specially
+- mkdumprd: Simplify handling of user specified target
+- mkdumprd: Use get_save_path instead of parsing config
+- Remove is_dump_target_configured
+- Always use get_save_path to get the 'path' option
+- kdump-lib: Don't abuse echo, and clean up
+- mkdumprd: Fix dracut args parsing
+- mkdumprd: simplify dracut args parsing
+
+* Thu May 21 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-19
+- dracut-module-setup.sh: improve get_alias()
+- fadump: update fadump-howto.txt with some troubleshooting help
+- Append both nofail and x-systemd.before to kdump mount target
+- Partially Revert "Don't mount the dump target unless needed"
+- Don't unmount the dump target just after saving vmcore
+
+* Mon May 11 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-18
+- makedumpfile: Avoid false-positive failure in mem_seciton validation
+
+* Tue Apr 21 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-17
+- mkdumprd: Use makedumpfile --check-params option
+
+* Thu Apr  9 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-16
+- makedumpfile update to latest
+
+* Wed Apr  1 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-15
+- makedumpfile rebase to 1.6.7 
+
+* Tue Feb 18 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-14
+- kexec-tools/module-setup: Ensure eth devices get IP address for VLAN
+
+* Wed Feb 12 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-13
+- Add document to declare FCoE support
+
+* Wed Feb 12 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-12
+- powerpc: enable the scripts to capture dump on POWERNV platform
+
+* Tue Feb  4 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-11
+- s390: Use get_kaslr_offset_general() for s390x
+
+* Fri Jan 10 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-10
+- arm64: kdump: deal with a lot of resource entries in /proc/iomem
+- arm64: kexec: allocate memory space avoiding reserved regions
+- kexec: add variant helper functions for handling memory regions
+
 * Thu Dec 12 2019 Pingfan Liu <piliu@redhat.com> - 2.0.20-9
 - makedumpfile: assign bitmap1/2 fd for subprocess in non-cyclic mode
 
