@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 29%{?dist}
+Release: 31%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -182,6 +182,9 @@ make -C makedumpfile-1.6.7 LDFLAGS="$LDFLAGS -I../eppic/libeppic -L../eppic/libe
 %install
 mkdir -p -m755 $RPM_BUILD_ROOT/usr/sbin
 mkdir -p -m755 $RPM_BUILD_ROOT%{_sysconfdir}/sysconfig
+mkdir -p -m755 $RPM_BUILD_ROOT%{_sysconfdir}/kdump
+mkdir -p -m755 $RPM_BUILD_ROOT%{_sysconfdir}/kdump/pre.d
+mkdir -p -m755 $RPM_BUILD_ROOT%{_sysconfdir}/kdump/post.d
 mkdir -p -m755 $RPM_BUILD_ROOT%{_localstatedir}/crash
 mkdir -p -m755 $RPM_BUILD_ROOT%{_mandir}/man8/
 mkdir -p -m755 $RPM_BUILD_ROOT%{_mandir}/man5/
@@ -350,6 +353,9 @@ done
 %endif
 %{dracutlibdir}/modules.d/*
 %dir %{_localstatedir}/crash
+%dir %{_sysconfdir}/kdump
+%dir %{_sysconfdir}/kdump/pre.d
+%dir %{_sysconfdir}/kdump/post.d
 %{_mandir}/man8/kdumpctl.8.gz
 %{_mandir}/man8/kexec.8.gz
 %{_mandir}/man8/makedumpfile.8.gz
@@ -373,6 +379,19 @@ done
 %endif
 
 %changelog
+* Wed Jul 22 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-31
+- ppc64/kdump: use kexec_file_load when secureboot is enabled
+- kdump_pre: make notes more precise
+- dracut-kdump.sh: exit shell when machine reboot
+- kdump.conf: fix a grammar issue
+- kdumpctl: detect modification of scripts by its directory's timestamp
+- module-setup.sh: suppress false alarm
+- kexec-tools.spec: make the existence of pre.d and post.d mandatory
+
+* Tue Jul 14 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-30
+- x86_64: enable the kexec file load by default
+- Revert "kdump-lib: switch to the kexec_file_load() syscall on x86_64 by default"
+
 * Wed Jun 24 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-29
 - mkdumprd: Improve the error message for umounted dump target
 

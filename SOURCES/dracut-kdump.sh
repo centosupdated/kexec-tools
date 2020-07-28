@@ -41,6 +41,7 @@ do_kdump_pre()
         fi
     fi
 
+    # if any script fails, it just raises warning and continues
     if [ -d /etc/kdump/pre.d ]; then
         for file in /etc/kdump/pre.d/*; do
             "$file"
@@ -251,6 +252,8 @@ do_kdump_pre
 if [ $? -ne 0 ]; then
     echo "kdump: kdump_pre script exited with non-zero status!"
     do_final_action
+    # During systemd service to reboot the machine, stop this shell script running
+    exit 1
 fi
 make_trace_mem "kdump saving vmcore" '1:shortmem' '2+:mem' '3+:slab'
 do_dump
