@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 31%{?dist}
+Release: 32%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -379,6 +379,9 @@ done
 %endif
 
 %changelog
+* Mon Aug  3 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-32
+- kdumpctl: exit if either pre.d or post.d is missing
+
 * Wed Jul 22 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-31
 - ppc64/kdump: use kexec_file_load when secureboot is enabled
 - kdump_pre: make notes more precise
