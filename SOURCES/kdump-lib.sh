@@ -727,5 +727,13 @@ prepare_cmdline()
     if [ ! -z ${id} ] ; then
         cmdline=$(append_cmdline "${cmdline}" disable_cpu_apicid ${id})
     fi
+
+    # Disable efifb if hyperv_fb is in use, hyperv_fb will relocate the framebuffer
+    # but kexec_file_load always use original screen_info and in second kernel efifb
+    # will try to access an invalid framebuffer address
+    if [ -d /sys/module/hyperv_fb ]; then
+        cmdline=$(append_cmdline "$cmdline" "video=efifb:off")
+    fi
+
     echo ${cmdline}
 }

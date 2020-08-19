@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 32%{?dist}
+Release: 34%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -112,6 +112,7 @@ Patch704: kexec-tools-2.0.20-makedumpfile-PATCH-Makefile-Fix-build-errors-in-sta
 Patch705: kexec-tools-2.0.20-makedumpfile-PATCH-Align-PMD_SECTION_MASK-with-PHYS_MASK.patch
 Patch706: kexec-tools-2.0.20-makedumpfile-PATCH-Fix-cd_header-offset-overflow-with-large-pfn.patch
 Patch707: kexec-tools-2.0.20-makedumpfile-PATCH-Avoid-false-positive-failure-in-mem_seciton-va.patch
+Patch708: kexec-tools-2.0.20-makedumpfile-PATCH-sadump-kaslr-fix-failure-of-calculating-kaslr.patch
 
 
 %description
@@ -146,6 +147,7 @@ tar -z -x -v -f %{SOURCE19}
 %patch705 -p1
 %patch706 -p1
 %patch707 -p1
+%patch708 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -379,6 +381,12 @@ done
 %endif
 
 %changelog
+* Wed Aug 19 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-34
+- kdump-lib: disable efifb if hyperv_fb is in use
+
+* Tue Aug 18 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-33
+- sadump, kaslr: fix failure of calculating kaslr_offset due to an sadump format restriction
+
 * Mon Aug  3 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-32
 - kdumpctl: exit if either pre.d or post.d is missing
 
