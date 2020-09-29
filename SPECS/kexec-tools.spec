@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.15
-Release: 43%{?dist}
+Release: 51%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -443,6 +443,33 @@ done
 %doc
 
 %changelog
+
+* Fri Jun 19 2020 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-51
+- Add a new option 'rd.znet_ifname' in order to use it in udev rules
+
+* Wed May 27 2020 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-50
+- Revert: Always set vm.zone_reclaim_mode = 3 in kdump kernel
+
+* Mon Apr 20 2020 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-49
+- dracut-module-setup.sh: fix breakage in get_pcs_fence_kdump_nodes().
+
+* Fri Apr 10 2020 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-48
+- dracut-module-setup.sh: ensure cluster info is ready before query.
+- dracut-module-setup.sh: improve get_alias()
+
+* Thu Mar 26 2020 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-47
+- mkdumprd: don't append noauto to mount option.
+- Add NOTE about nr_cpus value on HyperV systems.
+
+* Mon Mar 23 2020 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-46
+- Always drop nofail or nobootwait options
+- Always set vm.zone_reclaim_mode = 3 in kdump kernel
+
+* Wed Mar 18 2020 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-45
+- mkdumprd: Use DUMP_TARGET which printing error message during ssh
+
+* Mon Mar 09 2020 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-44
+- module-setup: Ensure eth devices get IP address for VLAN
 
 * Wed Oct 23 2019 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-43
 - module-setup: re-fix 99kdumpbase network dependency

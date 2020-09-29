@@ -743,8 +743,8 @@ hardware issue (*). The disable_cpu_apicid kernel option is automatically
 appended by kdumpctl script and is ignored if the kernel doesn't support it.
 
 You need to specify how many cpus to be used in a capture kernel by specifying
-the number of cpus in nr_cpus kernel option in /etc/sysconfig/kdump. nr_cpus
-is 1 at default.
+the number of cpus in nr_cpus kernel option in /etc/sysconfig/kdump (**).
+nr_cpus is 1 at default.
 
 You should use necessary and sufficient number of cpus on a capture kernel.
 Warning: Don't use too many cpus on a capture kernel, or the capture kernel
@@ -753,6 +753,9 @@ may lead to panic due to Out Of Memory.
 (*) Without disable_cpu_apicid kernel option, capture kernel may lead to
 hang, system reset or power-off at boot, depending on your system and runtime
 situation at the time of crash.
+
+(**) On HyperV systems, only nr_cpus=1 is supported, if nr_cpus value is
+larger than 1, capture kernel may hang at boot.
 
 Debugging Tips
 --------------

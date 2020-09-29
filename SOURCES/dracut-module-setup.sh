@@ -252,10 +252,10 @@ kdump_setup_vlan() {
         exit 1
     elif kdump_is_bond "$_phydev"; then
         kdump_setup_bond "$_phydev"
-        echo " vlan=$_netdev:$_phydev" > ${initdir}/etc/cmdline.d/43vlan.conf
+        echo " vlan=$(kdump_setup_ifname $_netdev):$_phydev" > ${initdir}/etc/cmdline.d/43vlan.conf
     else
         _kdumpdev="$(kdump_setup_ifname $_phydev)"
-        echo " vlan=$_netdev:$_kdumpdev ifname=$_kdumpdev:$_netmac" > ${initdir}/etc/cmdline.d/43vlan.conf
+        echo " vlan=$(kdump_setup_ifname $_netdev):$_kdumpdev ifname=$_kdumpdev:$_netmac" > ${initdir}/etc/cmdline.d/43vlan.conf
     fi
 }
 
@@ -263,13 +263,14 @@ kdump_setup_vlan() {
 # $1: netdev name
 kdump_setup_znet() {
     local _options=""
+    local _netdev=$1
 
-    source_ifcfg_file $1
+    source_ifcfg_file $_netdev
 
     for i in $OPTIONS; do
         _options=${_options},$i
     done
-    echo rd.znet=${NETTYPE},${SUBCHANNELS}${_options} > ${initdir}/etc/cmdline.d/30znet.conf
+    echo rd.znet=${NETTYPE},${SUBCHANNELS}${_options} rd.znet_ifname=$_netdev:${SUBCHANNELS} > ${initdir}/etc/cmdline.d/30znet.conf
 }
 
 # Setup dracut to bringup a given network interface
@@ -633,7 +634,8 @@ get_alias() {
     ips=$(hostname -I)
     for ip in $ips
     do
-            entries=$(grep $ip /etc/hosts | awk '{ $1=$2=""; print $0 }')
+            # in /etc/hosts, alias can come at the 2nd column
+            entries=$(grep $ip /etc/hosts | awk '{ $1=""; print $0 }')
             if [ $? -eq 0 ]; then
                     alias_set="$alias_set $entries"
             fi
@@ -662,6 +664,7 @@ is_localhost() {
 get_pcs_fence_kdump_nodes() {
     local nodes
 
+    pcs cluster sync > /dev/null 2>&1 && pcs cluster cib-upgrade > /dev/null 2>&1
     # get cluster nodes from cluster cib, get interface and ip address
     nodelist=`pcs cluster cib | xmllint --xpath "/cib/status/node_state/@uname" -`
 
