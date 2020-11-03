@@ -94,20 +94,16 @@ get_kdump_confs()
     fi
 }
 
-# dump_fs <mount point| device>
+# dump_fs <mount point>
 dump_fs()
 {
-    local _do_umount=""
-    local _dev=$(findmnt -k -f -n -r -o SOURCE $1)
-    local _mp=$(findmnt -k -f -n -r -o TARGET $1)
-    local _op=$(findmnt -k -f -n -r -o OPTIONS $1)
+    local _mp=$1
+    local _dev=$(get_mount_info SOURCE target $_mp -f)
+    local _op=$(get_mount_info OPTIONS target $_mp -f)
 
-    if [ -z "$_mp" ]; then
-        _dev=$(findmnt -s -f -n -r -o SOURCE $1)
-        _mp=$(findmnt -s -f -n -r -o TARGET $1)
-        _op=$(findmnt -s -f -n -r -o OPTIONS $1)
-
-        if [ -n "$_dev" ] && [ -n "$_mp" ]; then
+    # If dump path have a corresponding device entry but not mounted, mount it.
+    if [ -n "$_dev" ] || [ "$_dev" == "rootfs" ]; then
+        if ! is_mounted "$_mp"; then
             echo "kdump: dump target $_dev is not mounted, trying to mount..."
             mkdir -p $_mp
             mount -o $_op $_dev $_mp
@@ -116,12 +112,10 @@ dump_fs()
                 echo "kdump: mounting failed (mount point: $_mp, option: $_op)"
                 return 1
             fi
-            _do_umount=1
-        else
-            echo "kdump: error: Dump target $_dev is not usable"
         fi
     else
-        echo "kdump: dump target is $_dev"
+        echo "kdump: failed to dump to \"$_mp\", it's not a mount point!"
+        return 1
     fi
 
     # Remove -F in makedumpfile case. We don't want a flat format dump here.
@@ -141,10 +135,6 @@ dump_fs()
     sync
 
     echo "kdump: saving vmcore complete"
-
-    if [ $_do_umount ]; then
-        umount $_mp || echo "kdump: warn: failed to umount target"
-    fi
 
     # improper kernel cmdline can cause the failure of echo, we can ignore this kind of failure
     return 0

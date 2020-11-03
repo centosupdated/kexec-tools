@@ -48,20 +48,6 @@ depends() {
     return 0
 }
 
-kdump_get_persistent_dev() {
-    local dev="${1//\"/}"
-
-    case "$dev" in
-    UUID=*)
-        dev=`blkid -U "${dev#UUID=}"`
-        ;;
-    LABEL=*)
-        dev=`blkid -L "${dev#LABEL=}"`
-        ;;
-    esac
-    echo $(get_persistent_dev "$dev")
-}
-
 kdump_is_bridge() {
      [ -d /sys/class/net/"$1"/bridge ]
 }
@@ -279,13 +265,14 @@ kdump_setup_vlan() {
 # $1: netdev name
 kdump_setup_znet() {
     local _options=""
+    local _netdev=$1
 
-    source_ifcfg_file $1
+    source_ifcfg_file $_netdev
 
     for i in $OPTIONS; do
         _options=${_options},$i
     done
-    echo rd.znet=${NETTYPE},${SUBCHANNELS}${_options} > ${initdir}/etc/cmdline.d/30znet.conf
+    echo rd.znet=${NETTYPE},${SUBCHANNELS}${_options} rd.znet_ifname=$_netdev:${SUBCHANNELS} > ${initdir}/etc/cmdline.d/30znet.conf
 }
 
 # Setup dracut to bringup a given network interface
@@ -333,6 +320,11 @@ kdump_setup_netdev() {
     fi
 
     kdump_setup_dns "$_netdev"
+
+    if [ ! -f ${initdir}/etc/cmdline.d/50neednet.conf ]; then
+        # network-manager module needs this parameter
+        echo "rd.neednet" >> ${initdir}/etc/cmdline.d/50neednet.conf
+    fi
 }
 
 get_ip_route_field()
@@ -382,6 +374,29 @@ kdump_install_net() {
     fi
 }
 
+# install etc/kdump/pre.d and /etc/kdump/post.d
+kdump_install_pre_post_conf() {
+    if [ -d /etc/kdump/pre.d ]; then
+        for file in /etc/kdump/pre.d/*; do
+            if [ -x "$file" ]; then
+                dracut_install $file
+            elif [ $file != "/etc/kdump/pre.d/*" ]; then
+               echo "$file is not executable"
+            fi
+        done
+    fi
+
+    if [ -d /etc/kdump/post.d ]; then
+        for file in /etc/kdump/post.d/*; do
+            if [ -x "$file" ]; then
+                dracut_install $file
+            elif [ $file != "/etc/kdump/post.d/*" ]; then
+                echo "$file is not executable"
+            fi
+        done
+    fi
+}
+
 default_dump_target_install_conf()
 {
     local _target _fstype
@@ -389,24 +404,9 @@ default_dump_target_install_conf()
 
     is_user_configured_dump_target && return
 
-    _save_path=$(get_option_value "path")
-    [ -z "$_save_path" ] && _save_path=$DEFAULT_PATH
-
-    # strip the duplicated "/"
-    _save_path=$(echo $_save_path | tr -s /)
-
-    _mntpoint=$(get_mntpoint_from_path $_save_path)
+    _save_path=$(get_bind_mount_source $(get_save_path))
     _target=$(get_target_from_path $_save_path)
-
-    if is_atomic && is_bind_mount $_mntpoint; then
-        _save_path=${_save_path##"$_mntpoint"}
-        # the real dump path in the 2nd kernel, if the mount point is bind mounted.
-        _save_path=$(get_bind_mount_directory $_mntpoint)/$_save_path
-        _mntpoint=$(get_mntpoint_from_target $_target)
-
-        # the absolute path in the 1st kernel
-        _save_path=$_mntpoint/$_save_path
-    fi
+    _mntpoint=$(get_mntpoint_from_target $_target)
 
     _fstype=$(get_fs_type_from_target $_target)
     if is_fs_type_nfs $_fstype; then
@@ -418,8 +418,6 @@ default_dump_target_install_conf()
 
     echo "$_fstype $_target" >> ${initdir}/tmp/$$-kdump.conf
 
-    # strip the duplicated "/"
-    _save_path=$(echo $_save_path | tr -s /)
     # don't touch the path under root mount
     if [ "$_mntpoint" != "/" ]; then
         _save_path=${_save_path##"$_mntpoint"}
@@ -428,30 +426,6 @@ default_dump_target_install_conf()
     #erase the old path line, then insert the parsed path
     sed -i "/^path/d" ${initdir}/tmp/$$-kdump.conf
     echo "path $_save_path" >> ${initdir}/tmp/$$-kdump.conf
-}
-
-adjust_bind_mount_path()
-{
-    local _target=$1
-    local _save_path=$(get_option_value "path")
-    [ -z "$_save_path" ] && _save_path=$DEFAULT_PATH
-
-    # strip the duplicated "/"
-    _save_path=$(echo $_save_path | tr -s /)
-
-    local _absolute_save_path=$(get_mntpoint_from_target $_target)/$_save_path
-    _absolute_save_path=$(echo "$_absolute_save_path" | tr -s /)
-    local _mntpoint=$(get_mntpoint_from_path $_absolute_save_path)
-
-    if is_bind_mount $_mntpoint; then
-        _save_path=${_absolute_save_path##"$_mntpoint"}
-        # the real dump path in the 2nd kernel, if the mount point is bind mounted.
-        _save_path=$(get_bind_mount_directory $_mntpoint)/$_save_path
-
-        #erase the old path line, then insert the parsed path
-        sed -i "/^path/d" ${initdir}/tmp/$$-kdump.conf
-        echo "path $_save_path" >> ${initdir}/tmp/$$-kdump.conf
-    fi
 }
 
 #install kdump.conf and what user specifies in kdump.conf
@@ -470,9 +444,6 @@ kdump_install_conf() {
         ext[234]|xfs|btrfs|minix)
             _pdev=$(kdump_get_persistent_dev $_val)
             sed -i -e "s#^$_opt[[:space:]]\+$_val#$_opt $_pdev#" ${initdir}/tmp/$$-kdump.conf
-            if is_atomic; then
-                adjust_bind_mount_path "$_val"
-            fi
             ;;
         ssh|nfs)
             kdump_install_net "$_val"
@@ -490,6 +461,8 @@ kdump_install_conf() {
             ;;
         esac
     done <<< "$(read_strip_comments /etc/kdump.conf)"
+
+    kdump_install_pre_post_conf
 
     default_dump_target_install_conf
 
@@ -659,7 +632,8 @@ get_alias() {
     ips=$(hostname -I)
     for ip in $ips
     do
-            entries=$(grep $ip /etc/hosts | awk '{ $1=$2=""; print $0 }')
+            # in /etc/hosts, alias can come at the 2nd column
+            entries=$(grep $ip /etc/hosts | awk '{ $1=""; print $0 }')
             if [ $? -eq 0 ]; then
                     alias_set="$alias_set $entries"
             fi

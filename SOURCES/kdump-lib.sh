@@ -121,21 +121,16 @@ get_user_configured_dump_disk()
 
 get_root_fs_device()
 {
-    local _target
-    _target=$(findmnt -k -f -n -o SOURCE /)
-    [ -n "$_target" ] && echo $_target
-
-    return
+    findmnt -k -f -n -o SOURCE /
 }
 
 get_save_path()
 {
-	local _save_path=$(grep "^path" /etc/kdump.conf|awk '{print $2}')
-	if [ -z "$_save_path" ]; then
-		_save_path=$DEFAULT_PATH
-	fi
+    local _save_path=$(awk '$1 == "path" {print $2}' /etc/kdump.conf)
+    [ -z "$_save_path" ] && _save_path=$DEFAULT_PATH
 
-	echo $_save_path
+    # strip the duplicated "/"
+    echo $_save_path | tr -s /
 }
 
 get_block_dump_target()
@@ -197,44 +192,39 @@ get_kdump_targets()
     echo "$kdump_targets"
 }
 
-
+# Return the bind mount source path, return the path itself if it's not bind mounted
+# Eg. if /path/to/src is bind mounted to /mnt/bind, then:
+# /mnt/bind -> /path/to/src, /mnt/bind/dump -> /path/to/src/dump
+#
 # findmnt uses the option "-v, --nofsroot" to exclusive the [/dir]
 # in the SOURCE column for bind-mounts, then if $_mntpoint equals to
 # $_mntpoint_nofsroot, the mountpoint is not bind mounted directory.
-is_bind_mount()
-{
-    local _mntpoint=$(findmnt $1 | tail -n 1 | awk '{print $2}')
-    local _mntpoint_nofsroot=$(findmnt -v $1 | tail -n 1 | awk '{print $2}')
-
-    if [[ $_mntpoint = $_mntpoint_nofsroot ]]; then
-        return 1
-    else
-        return 0
-    fi
-}
-
+#
 # Below is just an example for mount info
 # /dev/mapper/atomicos-root[/ostree/deploy/rhel-atomic-host/var], if the
 # directory is bind mounted. The former part represents the device path, rest
 # part is the bind mounted directory which quotes by bracket "[]".
-get_bind_mount_directory()
+get_bind_mount_source()
 {
-    local _mntpoint=$(findmnt $1 | tail -n 1 | awk '{print $2}')
-    local _mntpoint_nofsroot=$(findmnt -v $1 | tail -n 1 | awk '{print $2}')
+    local _path=$1
+    # In case it's a sub path in a mount point, get the mount point first
+    local _mnt_top=$(df $_path | tail -1 | awk '{print $NF}')
+    local _mntpoint=$(findmnt $_mnt_top | tail -n 1 | awk '{print $2}')
+    local _mntpoint_nofsroot=$(findmnt -v $_mnt_top | tail -n 1 | awk '{print $2}')
+
+    if [[ "$_mntpoint" = $_mntpoint_nofsroot ]]; then
+        echo $_path && return
+    fi
 
     _mntpoint=${_mntpoint#*$_mntpoint_nofsroot}
-
     _mntpoint=${_mntpoint#[}
     _mntpoint=${_mntpoint%]}
+    _path=${_path#$_mnt_top}
 
-    echo $_mntpoint
+    echo $_mntpoint$_path
 }
 
-get_mntpoint_from_path() 
-{
-    echo $(df $1 | tail -1 |  awk '{print $NF}')
-}
-
+# Return the current underlaying device of a path, ignore bind mounts
 get_target_from_path()
 {
     local _target
@@ -244,73 +234,79 @@ get_target_from_path()
     echo $_target
 }
 
-get_fs_type_from_target() 
+is_mounted()
 {
-    echo $(findmnt -k -f -n -r -o FSTYPE $1)
+    findmnt -k -n $1 &>/dev/null
 }
 
-# input: device path
-# output: the general mount point
-# find the general mount point, not the bind mounted point in atomic
-# As general system, Use the previous code
-#
-# ERROR and EXIT:
-# the device can be umounted the general mount point, if one of the mount point is bind mounted
-# For example:
-# mount /dev/sda /mnt/
-# mount -o bind /mnt/var /var
-# umount /mnt
+get_mount_info()
+{
+    local _info_type=$1 _src_type=$2 _src=$3; shift 3
+    local _info=$(findmnt -k -n -r -o $_info_type --$_src_type $_src $@)
+
+    [ -z "$_info" ] && [ -e "/etc/fstab" ] && _info=$(findmnt -s -n -r -o $_info_type --$_src_type $_src $@)
+
+    echo $_info
+}
+
+get_fs_type_from_target()
+{
+    get_mount_info FSTYPE source $1 -f
+}
+
+get_mntopt_from_target()
+{
+    get_mount_info OPTIONS source $1 -f
+}
+# Find the general mount point of a dump target, not the bind mount point
 get_mntpoint_from_target()
 {
-    if is_atomic; then
-        for _mnt in $(findmnt -k -n -r -o TARGET $1)
-        do
-            if ! is_bind_mount $_mnt; then
-                echo $_mnt
-                return
-            fi
-        done
+    # Expcilitly specify --source to findmnt could ensure non-bind mount is returned
+    get_mount_info TARGET source $1 -f
+}
 
-        echo "Mount $1 firstly, without the bind mode" >&2
-        exit 1
+# Get the path where the target will be mounted in kdump kernel
+# $1: kdump target device
+get_kdump_mntpoint_from_target()
+{
+    local _mntpoint=$(get_mntpoint_from_target $1)
+
+    # mount under /sysroot if dump to root disk or mount under
+    # mount under /kdumproot if dump target is not mounted in first kernel
+    # mount under /kdumproot/$_mntpoint in other cases in 2nd kernel.
+    # systemd will be in charge to umount it.
+    if [ -z "$_mntpoint" ];then
+        _mntpoint="/kdumproot"
     else
-        echo $(findmnt -k -f -n -r -o TARGET $1)
+        if [ "$_mntpoint" = "/" ];then
+            _mntpoint="/sysroot"
+        else
+            _mntpoint="/kdumproot/$_mntpoint"
+        fi
     fi
+
+    # strip duplicated "/"
+    echo $_mntpoint | tr -s "/"
 }
 
 # get_option_value <option_name>
 # retrieves value of option defined in kdump.conf
 get_option_value() {
-    echo $(strip_comments `grep "^$1[[:space:]]\+" /etc/kdump.conf | tail -1 | cut -d\  -f2-`)
+    strip_comments `grep "^$1[[:space:]]\+" /etc/kdump.conf | tail -1 | cut -d\  -f2-`
 }
 
-#This function compose a absolute path with the mount
-#point and the relative $SAVE_PATH.
-#target is passed in as argument, could be UUID, LABEL,
-#block device or even nfs server export of the form of
-#"my.server.com:/tmp/export"?
-#And possibly this could be used for both default case
-#as well as when dump taret is specified. When dump
-#target is not specified, then $target would be null.
-make_absolute_save_path()
-{
-    local _target=$1
-    local _mnt
+kdump_get_persistent_dev() {
+    local dev="${1//\"/}"
 
-    [ -n $_target ] && _mnt=$(get_mntpoint_from_target $1)
-    _mnt="${_mnt}/$SAVE_PATH"
-
-    # strip the duplicated "/"
-    echo "$_mnt" | tr -s /
-}
-
-check_save_path_fs()
-{
-    local _path=$1
-
-    if [ ! -d $_path ]; then
-        perror_exit "Dump path $_path does not exist."
-    fi
+    case "$dev" in
+    UUID=*)
+        dev=`blkid -U "${dev#UUID=}"`
+        ;;
+    LABEL=*)
+        dev=`blkid -L "${dev#LABEL=}"`
+        ;;
+    esac
+    echo $(get_persistent_dev "$dev")
 }
 
 is_atomic()
@@ -615,6 +611,12 @@ is_secure_boot_enforced()
     local secure_boot_file setup_mode_file
     local secure_boot_byte setup_mode_byte
 
+    # On powerpc, os-secureboot-enforcing DT property indicates whether secureboot
+    # is enforced. Return success, if it is found.
+    if [ -f /proc/device-tree/ibm,secureboot/os-secureboot-enforcing ]; then
+		return 0
+    fi
+
     secure_boot_file=$(find /sys/firmware/efi/efivars -name SecureBoot-* 2>/dev/null)
     setup_mode_file=$(find /sys/firmware/efi/efivars -name SetupMode-* 2>/dev/null)
 
@@ -725,5 +727,13 @@ prepare_cmdline()
     if [ ! -z ${id} ] ; then
         cmdline=$(append_cmdline "${cmdline}" disable_cpu_apicid ${id})
     fi
+
+    # Disable efifb if hyperv_fb is in use, hyperv_fb will relocate the framebuffer
+    # but kexec_file_load always use original screen_info and in second kernel efifb
+    # will try to access an invalid framebuffer address
+    if [ -d /sys/module/hyperv_fb ]; then
+        cmdline=$(append_cmdline "$cmdline" "video=efifb:off")
+    fi
+
     echo ${cmdline}
 }
