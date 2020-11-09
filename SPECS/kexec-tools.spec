@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 35%{?dist}
+Release: 36%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -231,7 +231,7 @@ install -m 755 %{SOURCE29} $RPM_BUILD_ROOT%{_udevrulesdir}/../kdump-udev-throttl
 install -m 644 %{SOURCE15} $RPM_BUILD_ROOT%{_mandir}/man5/kdump.conf.5
 install -m 644 %{SOURCE16} $RPM_BUILD_ROOT%{_unitdir}/kdump.service
 install -m 755 -D %{SOURCE22} $RPM_BUILD_ROOT%{_prefix}/lib/systemd/system-generators/kdump-dep-generator.sh
-install -m 755 -D %{SOURCE30} $RPM_BUILD_ROOT%{_prefix}/lib/kernel/install.d/60-kdump.install
+install -m 755 -D %{SOURCE32} $RPM_BUILD_ROOT%{_prefix}/lib/kernel/install.d/60-kdump.install
 
 
 %ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
@@ -385,6 +385,10 @@ done
 %endif
 
 %changelog
+* Fri Nov  6 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-36
+- arm64: Enable 'kexec_file_load' by default
+- Fix, Add a kernel install hook to clean up kdump initramfs
+
 * Fri Oct 30 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-35
 - module-setup.sh: Instead of drop journalctl log, just don't read kmsg
 - s390x: enable the kexec file load by default
