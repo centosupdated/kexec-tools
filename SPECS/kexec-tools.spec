@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.15
-Release: 51%{?dist}
+Release: 51%{?dist}.1
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -124,6 +124,7 @@ Patch725: kexec-tools-2.0.15-makedumpfile-x86_64-Add-support-for-AMD-Secure-Memo
 Patch726: kexec-tools-2.0.15-Limit-the-size-of-vmcore-dmesg.txt-to-2G.patch
 Patch727: kexec-tools-2.0.15-vmcore-dmesg-vmcore-dmesg.c-Fix-shifting-error-repor.patch
 Patch728: kexec-tools-2.0.15-makedumpfile-x86_64-Fix-incorrect-exclusion-by-e-option-wit.patch
+Patch729: kexec-tools-2.0.15-makedumpfile-sadump-kaslr-fix-failure-of-calculating-kaslr.patch
 
 
 #
@@ -199,6 +200,7 @@ tar -z -x -v -f %{SOURCE25}
 %patch726 -p1
 %patch727 -p1
 %patch728 -p1
+%patch729 -p1
 
 
 %ifarch ppc
@@ -443,6 +445,9 @@ done
 %doc
 
 %changelog
+
+* Mon Sep 7 2020 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-51.1
+- makedumpfile/sadump: Fix a KASLR problem of sadump while kdump is working
 
 * Fri Jun 19 2020 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-51
 - Add a new option 'rd.znet_ifname' in order to use it in udev rules
