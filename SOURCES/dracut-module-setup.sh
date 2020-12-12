@@ -244,13 +244,9 @@ kdump_setup_vlan() {
     local _netmac="$(kdump_get_mac_addr $_phydev)"
     local _kdumpdev
 
-    #Just support vlan over bond, it is not easy
-    #to support all other complex setup
+    #Just support vlan over bond and team
     if kdump_is_bridge "$_phydev"; then
         derror "Vlan over bridge is not supported!"
-        exit 1
-    elif kdump_is_team "$_phydev"; then
-        derror "Vlan over team is not supported!"
         exit 1
     elif kdump_is_bond "$_phydev"; then
         kdump_setup_bond "$_phydev"
@@ -289,7 +285,7 @@ kdump_setup_netdev() {
     if [ -n "$_static" ]; then
         _proto=none
     elif is_ipv6_address $_srcaddr; then
-        _proto=either6
+        _proto=auto6
     else
         _proto=dhcp
     fi

@@ -123,7 +123,7 @@ dump_fs()
     ddebug "_mp=$_mp _dev=$_dev _op=$_op"
 
     # If dump path have a corresponding device entry but not mounted, mount it.
-    if [ -n "$_dev" ] || [ "$_dev" == "rootfs" ]; then
+    if [ -n "$_dev" ] && [ "$_dev" != "rootfs" ]; then
         if ! is_mounted "$_mp"; then
             dinfo "dump target $_dev is not mounted, trying to mount..."
             mkdir -p $_mp
@@ -215,7 +215,8 @@ dump_to_rootfs()
 {
 
     dinfo "Trying to bring up rootfs device"
-    systemctl start dracut-initqueue
+    systemctl is-failed dracut-initqueue || systemctl start dracut-initqueue
+
     dinfo "Waiting for rootfs mount, will timeout after 90 seconds"
     systemctl start sysroot.mount
 
