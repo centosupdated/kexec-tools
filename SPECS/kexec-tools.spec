@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 34%{?dist}
+Release: 34%{?dist}.1
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -381,6 +381,9 @@ done
 %endif
 
 %changelog
+* Wed Oct 28 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-34.1
+- kdump-lib.sh: detect secure boot on s390
+
 * Wed Aug 19 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-34
 - kdump-lib: disable efifb if hyperv_fb is in use
 
