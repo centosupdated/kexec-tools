@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 38%{?dist}
+Release: 40%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -371,6 +371,12 @@ done
 %endif
 
 %changelog
+* Tue Dec 15 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-40
+- Rework on dracut-module-setup.sh: Use systemctl call to replace ln_r
+
+* Tue Dec 15 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-39
+- dracut-module-setup.sh: Use systemctl call to replace ln_r
+
 * Fri Dec 11 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-38
 - Don's try to restart dracut-initqueue if it's already failed
 - fadump-howto: update about 'nocma' and 'off' options for 'fadump=' parameter
