@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 40%{?dist}
+Release: 41%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -371,6 +371,9 @@ done
 %endif
 
 %changelog
+* Fri Dec 18 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-41
+- Doc: improve mkdumprd man page
+
 * Tue Dec 15 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-40
 - Rework on dracut-module-setup.sh: Use systemctl call to replace ln_r
 
