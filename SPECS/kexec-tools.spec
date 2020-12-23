@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 41%{?dist}
+Release: 42%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -107,6 +107,7 @@ Patch610: kexec-tools-2.0.20-arm64-kexec-allocate-memory-space-avoiding-reserved
 Patch611: kexec-tools-2.0.20-arm64-kdump-deal-with-a-lot-of-resource-entries-in-p.patch
 
 # Patches 701 onward for makedumpfile
+Patch701: rhelonly-kexec-tools-2.0.20-makedumpfile-arm64-Add-support-for-ARMv8.2-LVA-52-bi.patch
 
 
 %description
@@ -134,6 +135,7 @@ tar -z -x -v -f %{SOURCE19}
 %patch609 -p1
 %patch610 -p1
 %patch611 -p1
+%patch701 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -371,6 +373,9 @@ done
 %endif
 
 %changelog
+* Tue Dec 22 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-42
+- makedumpfile: add support for ARMv8.2 LVA 52 bits
+
 * Fri Dec 18 2020 Pingfan Liu <piliu@redhat.com> - 2.0.20-41
 - Doc: improve mkdumprd man page
 
