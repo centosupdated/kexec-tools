@@ -175,7 +175,7 @@ cp %{SOURCE28} .
 cp %{SOURCE31} .
 
 make
-%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
+%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64 %{arm}
 make -C eppic/libeppic
 make -C makedumpfile-1.6.7 LINKTYPE=dynamic USELZO=on USESNAPPY=on
 make -C makedumpfile-1.6.7 LDFLAGS="$LDFLAGS -I../eppic/libeppic -L../eppic/libeppic" eppic_makedumpfile.so
@@ -344,7 +344,7 @@ done
 %{_bindir}/*
 %{_datadir}/kdump
 %{_prefix}/lib/kdump
-%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
+%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64 %(arm)
 %{_sysconfdir}/makedumpfile.conf.sample
 %endif
 %config(noreplace,missingok) %{_sysconfdir}/sysconfig/kdump
@@ -375,7 +375,7 @@ done
 %doc supported-kdump-targets.txt
 %doc kdump-in-cluster-environment.txt
 %doc live-image-kdump-howto.txt
-%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
+%ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64 %{arm}
 %{_libdir}/eppic_makedumpfile.so
 /usr/share/makedumpfile/
 %endif
