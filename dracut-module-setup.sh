@@ -1,11 +1,12 @@
 #!/bin/bash
 
-. $dracutfunctions
-. /lib/kdump/kdump-lib.sh
+kdump_module_init() {
+    if ! [[ -d "${initdir}/tmp" ]]; then
+        mkdir -p "${initdir}/tmp"
+    fi
 
-if ! [[ -d "${initdir}/tmp" ]]; then
-    mkdir -p "${initdir}/tmp"
-fi
+    . /lib/kdump/kdump-lib.sh
+}
 
 check() {
     [[ $debug ]] && set -x
@@ -20,6 +21,8 @@ check() {
 depends() {
     local _dep="base shutdown"
 
+    kdump_module_init
+
     add_opt_module() {
         [[ " $omit_dracutmodules " != *\ $1\ * ]] && _dep="$_dep $1"
     }
@@ -32,6 +35,9 @@ depends() {
                 modprobe -S $KDUMP_KERNELVER --dry-run $kmodule &>/dev/null || return 1
             fi
         done
+
+        # check that the dracut squash module is available
+        [ -d "$(dracut_module_path squash)" ] || return 1
     }
 
     if is_squash_available && ! is_fadump_capable; then
@@ -813,16 +819,15 @@ kdump_install_systemd_conf() {
     # Forward logs to console directly, and don't read Kmsg, this avoids
     # unneccessary memory consumption and make console output more useful.
     # Only do so for non fadump image.
-    if ! is_fadump_capable; then
-        mkdir -p ${initdir}/etc/systemd/journald.conf.d
-        echo "[Journal]" > ${initdir}/etc/systemd/journald.conf.d/kdump.conf
-        echo "Storage=volatile" >> ${initdir}/etc/systemd/journald.conf.d/kdump.conf
-        echo "ReadKMsg=no" >> ${initdir}/etc/systemd/journald.conf.d/kdump.conf
-        echo "ForwardToConsole=yes" >> ${initdir}/etc/systemd/journald.conf.d/kdump.conf
-    fi
+    mkdir -p ${initdir}/etc/systemd/journald.conf.d
+    echo "[Journal]" > ${initdir}/etc/systemd/journald.conf.d/kdump.conf
+    echo "Storage=volatile" >> ${initdir}/etc/systemd/journald.conf.d/kdump.conf
+    echo "ReadKMsg=no" >> ${initdir}/etc/systemd/journald.conf.d/kdump.conf
+    echo "ForwardToConsole=yes" >> ${initdir}/etc/systemd/journald.conf.d/kdump.conf
 }
 
 install() {
+    kdump_module_init
     kdump_install_conf
     overwrite_sysctl_conf
 
