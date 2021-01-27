@@ -13,6 +13,7 @@ fi
 [[ $dracutbasedir ]] || dracutbasedir=/usr/lib/dracut
 . $dracutbasedir/dracut-functions.sh
 . /lib/kdump/kdump-lib.sh
+. /lib/kdump/kdump-logger.sh
 export IN_KDUMP=1
 
 #initiate the kdump logger
@@ -83,6 +84,9 @@ to_mount() {
     # with 'noauto' in fstab nfs and non-root disk mount will fail in 2nd
     # kernel, filter it out here.
     _options=$(echo $_options | sed 's/\(^\|,\)noauto\($\|,\)/\1/g')
+    # use both nofail and x-systemd.before to ensure systemd will try best to
+    # mount it before kdump starts, this is an attempt to improve robustness
+    _options="$_options,nofail,x-systemd.before=initrd-fs.target"
 
     echo "$_pdev $_new_mntpoint $_fstype $_options"
 }
