@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 45%{?dist}
+Release: 46%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -378,6 +378,9 @@ done
 %endif
 
 %changelog
+* Thu Feb 25 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-46
+- kdumpctl: enable secure boot on ppc64le LPARs
+
 * Mon Jan 25 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-45
 - origin/rhel-8.4.0) Revert "Revert "Append both nofail and x-systemd.before to kdump mount target""
 - kdump.conf: add ipv6 example for nfs and ssh dump
