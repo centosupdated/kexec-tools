@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.15
-Release: 51%{?dist}.1
+Release: 51%{?dist}.2
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -445,6 +445,8 @@ done
 %doc
 
 %changelog
+* Fri Mar 5 2021 Pingfan Liu <piliu@redhat.com> 2.0.15-51.2
+- kdumpctl: fix a variable expansion in check_fence_kdump_config()
 
 * Mon Sep 7 2020 Bhupesh Sharma <bhsharma@redhat.com> 2.0.15-51.1
 - makedumpfile/sadump: Fix a KASLR problem of sadump while kdump is working
