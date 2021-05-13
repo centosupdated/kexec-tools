@@ -4,8 +4,8 @@
 %global mkdf_shortver %(c=%{mkdf_ver}; echo ${c:0:7})
 
 Name: kexec-tools
-Version: 2.0.21
-Release: 7%{?dist}
+Version: 2.0.22
+Release: 1%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -361,6 +361,13 @@ done
 %endif
 
 %changelog
+* Thu May 13 2021 Tao Liu <ltao@redhat.com> - 2.0.22-1
+- Update to kexec-tools 2.0.22
+- rd.route should use the name from kdump_setup_ifname
+- get kdump ifname once in kdump_install_net
+- Implement IP netmask calculation to replace "ipcalc -m"
+- kdump-lib.sh: introduce functions to return recommened mem size
+
 * Sun Apr 25 2021 Tao Liu <ltao@redhat.com> - 2.0.21-7
 - Fix incorrect vmcore permissions when dumped through ssh
 - Fix incorrect permissions on kdump dmesg file
