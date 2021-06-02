@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 48%{?dist}
+Release: 50%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -383,6 +383,13 @@ done
 %endif
 
 %changelog
+* Tue May 25 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-50
+- rd.route should use the name from kdump_setup_ifname
+- get kdump ifname once in kdump_install_netdev
+
+* Tue May 25 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-49
+- kdump-lib.sh: fix the case if no enough total RAM for kdump  in get_recommend_size()
+
 * Thu May 20 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-48
 - kdumpctl: Add kdumpctl estimate
 - mkdumprd: make use of the new get_luks_crypt_dev helper
