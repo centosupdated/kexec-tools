@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 50%{?dist}
+Release: 51%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -383,6 +383,10 @@ done
 %endif
 
 %changelog
+* Wed Jun  2 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-51
+- Stop reloading kdump service on CPU hotplug event for FADump
+- fadump: improve fadump-howto.txt about remote dump target setup
+
 * Tue May 25 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-50
 - rd.route should use the name from kdump_setup_ifname
 - get kdump ifname once in kdump_install_netdev
