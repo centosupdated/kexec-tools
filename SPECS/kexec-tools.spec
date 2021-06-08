@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.15
-Release: 51%{?dist}.2
+Release: 51%{?dist}.3
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component.
@@ -30,6 +30,7 @@ Source25: kdump-anaconda-addon-003-29-g4c517c5.tar.gz
 Source26: kdump.sysconfig.ppc64le
 Source27: kdump.sysconfig.aarch64
 Source28: kdumpctl.8
+Source29: kdump-udev-throttler
 
 #######################################
 # These are sources for mkdumpramfs
@@ -275,6 +276,9 @@ install -m 644 %{SOURCE12} $RPM_BUILD_ROOT%{_mandir}/man8/mkdumprd.8
 install -m 644 %{SOURCE28} $RPM_BUILD_ROOT%{_mandir}/man8/kdumpctl.8
 install -m 755 %{SOURCE20} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-lib.sh
 install -m 755 %{SOURCE24} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-lib-initramfs.sh
+%ifnarch s390x
+install -m 755 %{SOURCE29} $RPM_BUILD_ROOT%{_udevrulesdir}/../kdump-udev-throttler
+%endif
 %ifnarch s390x ppc64 ppc64le
 # For s390x the ELF header is created in the kdump kernel and therefore kexec
 # udev rules are not required
@@ -412,6 +416,7 @@ done
 %config(noreplace,missingok) %verify(not mtime) %{_sysconfdir}/kdump.conf
 %ifnarch s390x
 %config %{_udevrulesdir}
+%{_udevrulesdir}/../kdump-udev-throttler
 %endif
 %{dracutlibdir}/modules.d/*
 %dir %{_localstatedir}/crash
@@ -445,6 +450,9 @@ done
 %doc
 
 %changelog
+* Thu Apr 22 2021 Pingfan Liu <piliu@redhat.com> 2.0.15-51.3
+- Throttle kdump reload request triggered by udev event
+
 * Fri Mar 5 2021 Pingfan Liu <piliu@redhat.com> 2.0.15-51.2
 - kdumpctl: fix a variable expansion in check_fence_kdump_config()
 
