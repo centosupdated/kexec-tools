@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.22
-Release: 6%{?dist}
+Release: 7%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -355,6 +355,9 @@ done
 %endif
 
 %changelog
+* Wed Jun 23 2021 Tao Liu <ltao@redhat.com> - 2.0.22-7
+- Write to `/var/lib/kdump` if $KDUMP_BOOTDIR not writable
+
 * Wed Jun 16 2021 Tao Liu <ltao@redhat.com> - 2.0.22-6
 - Add gating.yaml to RHEL-9 kexec-tools
 - Iterate /sys/bus/ccwgroup/devices to tell if we should set up rd.znet
