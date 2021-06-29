@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 46%{?dist}
+Release: 46%{?dist}.1
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -378,6 +378,9 @@ done
 %endif
 
 %changelog
+* Wed May 12 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-46.1
+- Implement IP netmask calculation to replace "ipcalc -m"
+
 * Thu Feb 25 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-46
 - kdumpctl: enable secure boot on ppc64le LPARs
 
