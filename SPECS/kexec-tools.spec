@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 55%{?dist}
+Release: 56%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -406,6 +406,9 @@ done
 %endif
 
 %changelog
+* Fri Aug  6 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-56
+- kdumpctl: fix a typo
+
 * Mon Aug  2 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-55
 - kdump/ppc64: migration action registration clean up
 
