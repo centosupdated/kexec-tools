@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 56%{?dist}
+Release: 57%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -406,6 +406,9 @@ done
 %endif
 
 %changelog
+* Fri Aug 27 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-57
+- kdumpctl: enable secure boot on ppc64le LPARs
+
 * Fri Aug  6 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-56
 - kdumpctl: fix a typo
 
