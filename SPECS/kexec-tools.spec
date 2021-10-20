@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 57%{?dist}
+Release: 59%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -112,6 +112,9 @@ Patch610: kexec-tools-2.0.20-arm64-kexec-allocate-memory-space-avoiding-reserved
 Patch611: kexec-tools-2.0.20-arm64-kdump-deal-with-a-lot-of-resource-entries-in-p.patch
 Patch612: kexec-tools-2.0.20-Remove-duplicated-variable-declarations.patch
 Patch613: kexec-tools-2.0.20-eppic-Remove-duplicated-variable-declaration.patch
+Patch614: kexec-tools-2.0.20-1-printk-add-support-for-lockless-ringbuffer.patch
+Patch615: kexec-tools-2.0.20-2-printk-Use-ULL-suffix-for-64-bit-constants.patch
+Patch616: kexec-tools-2.0.20-3-printk-Use-zu-to-format-size_t.patch
 
 
 # Patches 701 onward for makedumpfile
@@ -121,6 +124,8 @@ Patch703: kexec-tools-2.0.20-makedumpfile-Add-shorthand-show-stats-option-to-sho
 Patch704: kexec-tools-2.0.20-makedumpfile-Show-write-byte-size-in-report-messages.patch
 Patch705: kexec-tools-2.0.22-makedumpfile-check-for-invalid-physical-address-proc-kcore-when-finding-max_paddr.patch
 Patch706: kexec-tools-2.0.22-makedumpfile-check-for-invalid-physical-address-proc-kcore-when-making-ELF-dumpfile.patch
+Patch707: kexec-tools-2.0.20-makedumpfile-1-printk-add-support-for-lockless-ringbuffer.patch
+Patch708: kexec-tools-2.0.20-makedumpfile-2-printk-use-committed-finalized-state-value.patch
 
 %description
 kexec-tools provides /usr/sbin/kexec binary that facilitates a new
@@ -149,12 +154,17 @@ tar -z -x -v -f %{SOURCE19}
 %patch611 -p1
 %patch612 -p1
 %patch613 -p1
+%patch614 -p1
+%patch615 -p1
+%patch616 -p1
 %patch701 -p1
 %patch702 -p1
 %patch703 -p1
 %patch704 -p1
 %patch705 -p1
 %patch706 -p1
+%patch707 -p1
+%patch708 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -406,6 +416,16 @@ done
 %endif
 
 %changelog
+* Mon Oct 18 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-59
+- makedumpfile: printk: use committed/finalized state values
+- makedumpfile: printk: add support for lockless ringbuffer
+- kexec-tools: printk: Use %zu to format size_t
+- kexec-tools: printk: Use ULL suffix for 64-bit constants
+- kexec-tools: printk: add support for lockless ringbuffer
+
+* Sun Oct 17 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-58
+- kdumpctl: fix fragile loops over find output
+
 * Fri Aug 27 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-57
 - kdumpctl: enable secure boot on ppc64le LPARs
 
