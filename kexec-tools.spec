@@ -4,8 +4,8 @@
 %global mkdf_shortver %(c=%{mkdf_ver}; echo ${c:0:7})
 
 Name: kexec-tools
-Version: 2.0.22
-Release: 16%{?dist}
+Version: 2.0.23
+Release: 1%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -377,6 +377,10 @@ done
 %endif
 
 %changelog
+* Thu Nov 11 2021 Tao Liu <ltao@redhat.com> - 2.0.23-1
+- Enable zstd compression for makedumpfile in kexec-tools.spec
+- Update makedumpfile to 1.7.0
+
 * Wed Nov 10 2021 Tao Liu <ltao@redhat.com> - 2.0.22-16
 - fix broken extra_bins when installing multiple binaries
 - mkdumprd: drop mountaddr/mountproto nfs mount options
