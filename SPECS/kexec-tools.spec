@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 61%{?dist}
+Release: 63%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -417,6 +417,12 @@ done
 %endif
 
 %changelog
+* Fri Nov 19 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-63
+- Document/kexec-kdump-howto.txt: fix escape
+
+* Wed Nov 17 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-62
+- Document/kexec-kdump-howto.txt: improve notes for kdump_pre  and kdump_post scripts
+
 * Tue Nov  9 2021 Pingfan Liu <piliu@redhat.com> - 2.0.20-61
 - rebase makedumpfile to 1.7.0
 
