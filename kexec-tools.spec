@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.23
-Release: 2%{?dist}
+Release: 3%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -378,6 +378,15 @@ done
 %endif
 
 %changelog
+* Wed Dec 8 2021 Tao Liu <ltao@redhat.com> - 2.0.23-3
+- Update eppic to latest upstream snapshot
+- Update crashkernel-howto.txt
+- Remove references to systemd-sysv-convert
+- kdump/ppc64: suppress the error message "Could not find a registered notification tool" from servicelog_notify
+- fadump: improve fadump-howto.txt about remote dump target setup
+- Don't exit 1 from 92-crashkernel.install if zipl is absent (#1993505)
+- Document/kexec-kdump-howto.txt: improve notes for kdump_pre and kdump_post scripts
+
 * Fri Dec 3 2021 Tao Liu <ltao@redhat.com> - 2.0.23-2
 - kdump/ppc64: migration action registration clean up
 - kdump/ppc64: rebuild initramfs image after migration
