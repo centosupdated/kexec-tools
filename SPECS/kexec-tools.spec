@@ -1,11 +1,11 @@
-%global eppic_ver d84c3541035d95077aa8571f5d5c3e07c6ef510b
+%global eppic_ver e8844d3793471163ae4a56d8f95897be9e5bd554
 %global eppic_shortver %(c=%{eppic_ver}; echo ${c:0:7})
 %global mkdf_ver 1.7.0
 %global mkdf_shortver %(c=%{mkdf_ver}; echo ${c:0:7})
 
 Name: kexec-tools
 Version: 2.0.23
-Release: 1%{?dist}
+Release: 3%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -42,7 +42,9 @@ Source31: kdump-logger.sh
 Source32: mkfadumprd
 Source33: 92-crashkernel.install
 Source34: crashkernel-howto.txt
-Source35: supported-kdump-targets.txt
+Source35: kdump-migrate-action.sh
+Source36: kdump-restart.sh
+Source37: supported-kdump-targets.txt
 
 #######################################
 # These are sources for mkdumpramfs
@@ -60,9 +62,10 @@ Source109: dracut-early-kdump-module-setup.sh
 Source200: dracut-fadump-init-fadump.sh
 Source201: dracut-fadump-module-setup.sh
 
-Requires(post): systemd-units
-Requires(preun): systemd-units
-Requires(postun): systemd-units
+%ifarch ppc64 ppc64le
+Requires(post): servicelog
+Recommends: keyutils
+%endif
 Requires(pre): coreutils sed zlib
 Requires: dracut >= 050
 Requires: dracut-network >= 050
@@ -72,7 +75,7 @@ Recommends: grubby
 BuildRequires: make
 BuildRequires: zlib-devel elfutils-devel glib2-devel bzip2-devel ncurses-devel bison flex lzo-devel snappy-devel libzstd-devel
 BuildRequires: pkgconfig intltool gettext
-BuildRequires: systemd-units
+BuildRequires: systemd-rpm-macros
 BuildRequires: automake autoconf libtool
 %ifarch %{ix86} x86_64 ppc64 ppc s390x ppc64le
 Obsoletes: diskdumputils netdump kexec-tools-eppic
@@ -106,7 +109,6 @@ Requires:       systemd-udev%{?_isa}
 #
 # Patches 601 onward are generic patches
 #
-Patch601: ./kexec-tools-2.0.20-eppic-Remove-duplicated-variable-declaration.patch
 
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
@@ -121,8 +123,6 @@ component of the kernel's kexec feature.
 mkdir -p -m755 kcp
 tar -z -x -v -f %{SOURCE9}
 tar -z -x -v -f %{SOURCE19}
-
-%patch601 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -148,7 +148,7 @@ cp %{SOURCE21} .
 cp %{SOURCE26} .
 cp %{SOURCE27} .
 cp %{SOURCE34} .
-cp %{SOURCE35} .
+cp %{SOURCE37} .
 
 make
 %ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
@@ -195,6 +195,10 @@ install -m 644 %{SOURCE25} $RPM_BUILD_ROOT%{_mandir}/man8/kdumpctl.8
 install -m 755 %{SOURCE20} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-lib.sh
 install -m 755 %{SOURCE23} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-lib-initramfs.sh
 install -m 755 %{SOURCE31} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-logger.sh
+%ifarch ppc64 ppc64le
+install -m 755 %{SOURCE35} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-migrate-action.sh
+install -m 755 %{SOURCE36} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-restart.sh
+%endif
 %ifnarch s390x
 install -m 755 %{SOURCE28} $RPM_BUILD_ROOT%{_udevrulesdir}/../kdump-udev-throttler
 %endif
@@ -260,6 +264,12 @@ mv $RPM_BUILD_ROOT/etc/kdump-adv-conf/kdump_dracut_modules/* $RPM_BUILD_ROOT/%{d
 %systemd_post kdump.service
 
 touch /etc/kdump.conf
+
+%ifarch ppc64 ppc64le
+servicelog_notify --remove --command=/usr/lib/kdump/kdump-migrate-action.sh 2>/dev/null
+servicelog_notify --add --command=/usr/lib/kdump/kdump-migrate-action.sh --match='refcode="#MIGRATE" and serviceable=0' --type=EVENT --method=pairs_stdin
+%endif
+
 # This portion of the script is temporary.  Its only here
 # to fix up broken boxes that require special settings 
 # in /etc/sysconfig/kdump.  It will be removed when 
@@ -287,19 +297,10 @@ fi
 %systemd_postun_with_restart kdump.service
 
 %preun
-# Package removal, not upgrade
+%ifarch ppc64 ppc64le
+servicelog_notify --remove --command=/usr/lib/kdump/kdump-migrate-action.sh
+%endif
 %systemd_preun kdump.service
-
-%triggerun -- kexec-tools < 2.0.2-3
-# Save the current service runlevel info
-# User must manually run systemd-sysv-convert --apply kdump
-# to migrate them to systemd targets
-/usr/bin/systemd-sysv-convert --save kdump >/dev/null 2>&1 ||:
-
-# Run these because the SysV package being removed won't do them
-/sbin/chkconfig --del kdump >/dev/null 2>&1 || :
-/bin/systemctl try-restart kdump.service >/dev/null 2>&1 || :
-
 
 %triggerin -- kernel-kdump
 touch %{_sysconfdir}/kdump.conf
@@ -377,6 +378,24 @@ done
 %endif
 
 %changelog
+* Wed Dec 8 2021 Tao Liu <ltao@redhat.com> - 2.0.23-3
+- Update eppic to latest upstream snapshot
+- Update crashkernel-howto.txt
+- Remove references to systemd-sysv-convert
+- kdump/ppc64: suppress the error message "Could not find a registered notification tool" from servicelog_notify
+- fadump: improve fadump-howto.txt about remote dump target setup
+- Don't exit 1 from 92-crashkernel.install if zipl is absent (#1993505)
+- Document/kexec-kdump-howto.txt: improve notes for kdump_pre and kdump_post scripts
+
+* Fri Dec 3 2021 Tao Liu <ltao@redhat.com> - 2.0.23-2
+- kdump/ppc64: migration action registration clean up
+- kdump/ppc64: rebuild initramfs image after migration
+- Update supported-kdump-targets.txt
+- add keyutils as a weak dependency for POWER
+- kdumpctl: enable secure boot on ppc64le LPARs
+- kdump.sysconfig: make kexec_file_load as default option on arm64
+- kdump.sysconfig: make kexec_file_load as default option on ppc64le
+
 * Thu Nov 11 2021 Tao Liu <ltao@redhat.com> - 2.0.23-1
 - Enable zstd compression for makedumpfile in kexec-tools.spec
 - Update makedumpfile to 1.7.0
