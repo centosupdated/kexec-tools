@@ -111,6 +111,7 @@ Requires:       systemd-udev%{?_isa}
 #
 # Patches 601 onward are generic patches
 #
+Patch601: ./kexec-tools-2.0.22-01-s390_handle_R_390_PLT32DBL_reloc_entries_in_machine_apply_elf_rel_.patch
 
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
@@ -125,6 +126,8 @@ component of the kernel's kexec feature.
 mkdir -p -m755 kcp
 tar -z -x -v -f %{SOURCE9}
 tar -z -x -v -f %{SOURCE19}
+
+%patch601 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
