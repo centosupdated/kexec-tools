@@ -62,6 +62,13 @@ if is_squash_available; then
 	_dracut_isolate_args+=(--add squash)
 fi
 
+# Same as setting zstd in mkdumprd
+if ! have_compression_in_dracut_args; then
+	if is_squash_available || is_zstd_command_available; then
+		_dracut_isolate_args+=(--compress zstd)
+	fi
+fi
+
 if ! dracut --force --quiet "${_dracut_isolate_args[@]}" "$@" "$TARGET_INITRD"; then
 	perror_exit "mkfadumprd: failed to setup '$TARGET_INITRD' with dump capture capability"
 fi

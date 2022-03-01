@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.23
-Release: 3%{?dist}
+Release: 8%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -71,7 +71,9 @@ Requires: dracut >= 050
 Requires: dracut-network >= 050
 Requires: dracut-squash >= 050
 Requires: ethtool
+Recommends: zstd
 Recommends: grubby
+Recommends: hostname
 BuildRequires: make
 BuildRequires: zlib-devel elfutils-devel glib2-devel bzip2-devel ncurses-devel bison flex lzo-devel snappy-devel libzstd-devel
 BuildRequires: pkgconfig intltool gettext
@@ -109,6 +111,7 @@ Requires:       systemd-udev%{?_isa}
 #
 # Patches 601 onward are generic patches
 #
+Patch601: ./kexec-tools-2.0.22-01-s390_handle_R_390_PLT32DBL_reloc_entries_in_machine_apply_elf_rel_.patch
 
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
@@ -123,6 +126,8 @@ component of the kernel's kexec feature.
 mkdir -p -m755 kcp
 tar -z -x -v -f %{SOURCE9}
 tar -z -x -v -f %{SOURCE19}
+
+%patch601 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -259,6 +264,15 @@ chmod 755 $RPM_BUILD_ROOT/etc/kdump-adv-conf/kdump_dracut_modules/99zz-fadumpini
 mkdir -p $RPM_BUILD_ROOT/%{dracutlibdir}/modules.d/
 mv $RPM_BUILD_ROOT/etc/kdump-adv-conf/kdump_dracut_modules/* $RPM_BUILD_ROOT/%{dracutlibdir}/modules.d/
 
+%pre
+# save the old default crashkernel values to /tmp/ when upgrading the package
+if ! grep -qs "ostree" /proc/cmdline && [ $1 == 2 ] && grep -q get-default-crashkernel /usr/bin/kdumpctl; then
+  kdumpctl get-default-crashkernel kdump > /tmp/old_default_crashkernel 2>/dev/null
+%ifarch ppc64 ppc64le
+  kdumpctl get-default-crashkernel fadump > /tmp/old_default_crashkernel_fadump 2>/dev/null
+%endif
+fi
+
 %post
 # Initial installation
 %systemd_post kdump.service
@@ -324,6 +338,21 @@ do
 	fi
 done
 
+%posttrans
+# try to reset kernel crashkernel value to new default value when upgrading
+# the package
+if ! grep -qs "ostree" /proc/cmdline && [ $1 == 1 ]; then
+  kdumpctl reset-crashkernel-after-update
+  rm /tmp/old_default_crashkernel 2>/dev/null
+%ifarch ppc64 ppc64le
+  rm /tmp/old_default_crashkernel_fadump 2>/dev/null
+%endif
+  # dnf would complain about the exit code not being 0. To keep it happy,
+  # always return 0
+  :
+fi
+
+
 %files
 /usr/sbin/kexec
 %ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
@@ -378,6 +407,48 @@ done
 %endif
 
 %changelog
+* Mon Feb 21 2022 Tao Liu <ltao@redhat.com> - 2.0.23-8
+- update kernel crashkernel in posttrans RPM scriptlet when updating kexec-tools
+
+* Mon Feb 14 2022 Tao Liu <ltao@redhat.com> - 2.0.23-7
+- fix incorrect usage of _get_all_kernels_from_grubby
+- fix the mistake of swapping function parameters of read_proc_environ_var
+
+* Wed Jan 26 2022 Tao Liu <ltao@redhat.com> - 2.0.23-6
+- Revert "Remove trace_buf_size and trace_event from the kernel bootparameters of the kdump kernel"
+- fix broken kdump_get_arch_recommend_size
+- remove the upper bound of 102400T for the range in default crashkernel
+- fix the error of parsing the container environ variable for osbuild
+- mkdumprd (RHEL-only): add nvme module by force
+- Remove dropped patches
+- s390: handle R_390_PLT32DBL reloc entries in machine_apply_elf_rel()
+- spec: add hostname.rpm into Recommends list
+- move variable FENCE_KDUMP_SEND from kdump-lib.sh to kdump-lib-initramfs.sh
+
+* Tue Jan 11 2022 Tao Liu <ltao@redhat.com> - 2.0.23-5
+- Set zstd as recommented for kexec-tools
+- fix "kdump: Invalid kdump config option auto_reset_crashkernel" error
+- use grep -s to suppress error messages about nonexistent or unreadable files
+
+* Thu Jan 6 2022 Tao Liu <ltao@redhat.com> - 2.0.23-4
+- Set zstd as the default compression method for kdump initrd
+- kdump-lib.sh: Escape '|' for 'failure_action|default' in is_dump_to_rootfs
+- dracut-early-kdump-module-setup.sh: install xargs and kdump-lib-initramfs.sh
+- update crashkernel-howto
+- set up kernel crashkernel for osbuild in kernel hook
+- reset kernel crashkernel for the special case where the kernel is updated right after kexec-tools
+- try to reset kernel crashkernel when kexec-tools updates the default crashkernel value
+- introduce the auto_reset_crashkernel option to kdump.conf
+- rewrite reset_crashkernel to support fadump and to used by RPM scriptlet
+- fix incorrect usage of rpm-ostree to update kernel command line parameters
+- add helper functions to get kernel path by kernel release and the path of current running kernel
+- add helper functions to get dump mode
+- add a helper function to read kernel cmdline parameter from grubby --info
+- provide kdumpctl get-default-crashkernel for kdump_anaconda_addon and RPM scriptlet
+- factor out kdump_get_arch_recommend_crashkernel
+- update default crashkernel value
+- ppc64/ppc64le: drop cpu online rule in 40-redhat.rules in kdump initramfs
+
 * Wed Dec 8 2021 Tao Liu <ltao@redhat.com> - 2.0.23-3
 - Update eppic to latest upstream snapshot
 - Update crashkernel-howto.txt
