@@ -107,6 +107,7 @@ Requires:       systemd-udev%{?_isa}
 Patch401: ./kexec-tools-2.0.23-01-s390_add_variable_command_line_size.patch
 Patch402: ./kexec-tools-2.0.23-02-s390_use_KEXEC_ALL_OPTIONS.patch
 Patch403: ./kexec-tools-2.0.23-03-add_slurp_proc_file_.patch
+Patch404: ./kexec-tools-2.0.23-04-use_slurp_proc_file_in_get_command_line_.patch
 
 #
 # Patches 501 through 600 are meant for ARM kexec-tools enablement
@@ -140,6 +141,7 @@ tar -z -x -v -f %{SOURCE19}
 %patch401 -p1
 %patch402 -p1
 %patch403 -p1
+%patch404 -p1
 %patch601 -p1
 %patch602 -p1
 %patch603 -p1
