@@ -105,6 +105,7 @@ Requires:       systemd-udev%{?_isa}
 # Patches 401 through 500 are meant for s390 kexec-tools enablement
 #
 Patch401: ./kexec-tools-2.0.23-01-s390_add_variable_command_line_size.patch
+Patch402: ./kexec-tools-2.0.23-02-s390_use_KEXEC_ALL_OPTIONS.patch
 
 #
 # Patches 501 through 600 are meant for ARM kexec-tools enablement
@@ -136,6 +137,7 @@ tar -z -x -v -f %{SOURCE9}
 tar -z -x -v -f %{SOURCE19}
 
 %patch401 -p1
+%patch402 -p1
 %patch601 -p1
 %patch602 -p1
 %patch603 -p1
