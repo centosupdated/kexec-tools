@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.23
-Release: 8%{?dist}
+Release: 9_1%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -112,6 +112,7 @@ Requires:       systemd-udev%{?_isa}
 # Patches 601 onward are generic patches
 #
 Patch601: ./kexec-tools-2.0.22-01-s390_handle_R_390_PLT32DBL_reloc_entries_in_machine_apply_elf_rel_.patch
+Patch602: ./kexec-tools-2.0.23-makedumpfile-sadump-kaslr-fix-failure-of-calculating-kaslr_.patch
 
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
@@ -128,6 +129,7 @@ tar -z -x -v -f %{SOURCE9}
 tar -z -x -v -f %{SOURCE19}
 
 %patch601 -p1
+%patch602 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -407,6 +409,13 @@ fi
 %endif
 
 %changelog
+* Mon Mar 7 2022 Tao Liu <ltao@redhat.com> - 2.0.23-9_1
+- try to update the crashkernel in GRUB_ETC_DEFAULT after kexec-tools updates the default crashkernel value
+- address the case where there are multiple values for the same kernel arg
+
+* Fri Feb 25 2022 Tao Liu <ltao@redhat.com> - 2.0.23-9
+- makedumpfile: sadump, kaslr: fix failure of calculating kaslr_offset
+
 * Mon Feb 21 2022 Tao Liu <ltao@redhat.com> - 2.0.23-8
 - update kernel crashkernel in posttrans RPM scriptlet when updating kexec-tools
 
