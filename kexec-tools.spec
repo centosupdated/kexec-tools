@@ -410,6 +410,11 @@ fi
 %endif
 
 %changelog
+* Thu May 5 2022 Tao Liu <ltao@redhat.com> - 2.0.24-1
+- Rebase kexec-tools to v2.0.24
+- Rebase makedumpfile to 1.7.1
+- Avoid false-positive mem_section validation with vmlinux
+
 * Fri Apr 8 2022 Tao Liu <ltao@redhat.com> - 2.0.23-10
 - try to update the crashkernel in GRUB_ETC_DEFAULT after kexec-tools updates the default crashkernel value
 - address the case where there are multiple values for the same kernel arg
