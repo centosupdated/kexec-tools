@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.20
-Release: 68%{?dist}
+Release: 69%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -98,6 +98,12 @@ ExcludeArch: i686
 #
 # Patches 401 through 500 are meant for s390 kexec-tools enablement
 #
+Patch401: ./kexec-tools-2.0.20-01-s390_add_variable_command_line_size.patch
+Patch402: ./kexec-tools-2.0.20-02-s390_use_KEXEC_ALL_OPTIONS.patch
+Patch403: ./kexec-tools-2.0.20-03-add_slurp_proc_file_.patch
+Patch404: ./kexec-tools-2.0.20-04-use_slurp_proc_file_in_get_command_line_.patch
+Patch405: ./kexec-tools-2.0.20-05-s390_add_support_for_reuse_cmdline.patch
+
 #
 # Patches 501 through 600 are meant for ARM kexec-tools enablement
 #
@@ -121,10 +127,15 @@ Patch613: kexec-tools-2.0.20-eppic-Remove-duplicated-variable-declaration.patch
 Patch614: kexec-tools-2.0.20-1-printk-add-support-for-lockless-ringbuffer.patch
 Patch615: kexec-tools-2.0.20-2-printk-Use-ULL-suffix-for-64-bit-constants.patch
 Patch616: kexec-tools-2.0.20-3-printk-Use-zu-to-format-size_t.patch
+Patch617: kexec-tools-2.0.20-05-util_lib_elf_info_harden_parsing_of_printk_buffer.patch
 
 
 # Patches 701 onward for makedumpfile
 Patch701: rhelonly-kexec-tools-2.0.20-makedumpfile-arm64-Add-support-for-ARMv8.2-LVA-52-bi.patch
+Patch702: kexec-tools-2.0.20-01-_PATCH_v2_1_3_add_generic_cycle_detection.patch
+Patch703: kexec-tools-2.0.20-02-_PATCH_v2_2_3_use_pointer_arithmetics_for_dump_dmesg.patch
+Patch704: kexec-tools-2.0.20-03-_PATCH_v2_3_3_use_cycle_detection_when_parsing_the_prink_log_buf.patch
+Patch705: kexec-tools-2.0.20-04-_PATCH_print_error_when_reading_with_unsupported_compression.patch
 
 %description
 kexec-tools provides /usr/sbin/kexec binary that facilitates a new
@@ -140,6 +151,11 @@ mkdir -p -m755 kcp
 tar -z -x -v -f %{SOURCE9}
 tar -z -x -v -f %{SOURCE19}
 
+%patch401 -p1
+%patch402 -p1
+%patch403 -p1
+%patch404 -p1
+%patch405 -p1
 %patch601 -p1
 %patch602 -p1
 #%patch603 -p1
@@ -156,7 +172,13 @@ tar -z -x -v -f %{SOURCE19}
 %patch614 -p1
 %patch615 -p1
 %patch616 -p1
+%patch617 -p1
+
 %patch701 -p1
+%patch702 -p1
+%patch703 -p1
+%patch704 -p1
+%patch705 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -418,6 +440,18 @@ done
 %endif
 
 %changelog
+* Fri Apr 15 2022 Pingfan Liu <piliu@redhat.com> - 2.0.20-69
+- s390: add support for --reuse-cmdline
+- use slurp_proc_file() in get_command_line()
+- add slurp_proc_file()
+- s390: use KEXEC_ALL_OPTIONS
+- s390: add variable command line size
+- util_lib/elf_info: harden parsing of printk buffer
+- print error when reading with unsupported compression
+- use cycle detection when parsing the prink log_buf
+- use pointer arithmetics for dump_dmesg
+- add generic cycle detection
+
 * Thu Jan 27 2022 Pingfan Liu <piliu@redhat.com> - 2.0.20-68
 - Revert "Remove trace_buf_size and trace_event from the kernel bootparameters of the kdump kernel"
 
