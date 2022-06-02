@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.24
-Release: 1%{?dist}
+Release: 2%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -393,6 +393,9 @@ done
 %endif
 
 %changelog
+* Fri May 27 2022 Pingfan Liu <piliu@redhat.com> - 2.0.24-2
+- kdumpctl: fix missed dollar sign
+
 * Thu May  5 2022 Pingfan Liu <piliu@redhat.com> - 2.0.24-1
 - kdumpctl: sync the $TARGET_INITRD after rebuild
 - Avoid false-positive mem_section validation with vmlinux
