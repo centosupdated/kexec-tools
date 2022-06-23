@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.24
-Release: 2%{?dist}
+Release: 3%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -393,6 +393,9 @@ done
 %endif
 
 %changelog
+* Fri Jun 10 2022 Pingfan Liu <piliu@redhat.com> - 2.0.24-3
+- kdump.sysconfig*: add ignition.firstboot to KDUMP_COMMANDLINE_REMOVE
+
 * Fri May 27 2022 Pingfan Liu <piliu@redhat.com> - 2.0.24-2
 - kdumpctl: fix missed dollar sign
 
