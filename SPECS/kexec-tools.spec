@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.24
-Release: 4%{?dist}
+Release: 5%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -393,6 +393,9 @@ done
 %endif
 
 %changelog
+* Mon Jul 4 2022 Pingfan Liu <piliu@redhat.com> - 2.0.24-5
+- kdump-lib: use non-debug kernels first
+
 * Tue Jun 21 2022 Pingfan Liu <piliu@redhat.com> - 2.0.24-4
 - kdump-lib.sh: Check the output of blkid with sed instead of eval
 
