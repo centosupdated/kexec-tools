@@ -315,9 +315,9 @@ kdump_get_persistent_dev() {
     echo $(get_persistent_dev "$dev")
 }
 
-is_atomic()
+is_ostree()
 {
-    grep -q "ostree" /proc/cmdline
+    test -f /run/ostree-booted
 }
 
 # fixme, try the best to decide whether the ipv6 addr is allocated by slaac or dhcp6
@@ -330,11 +330,6 @@ is_ipv6_auto()
     else
         return 1
     fi
-}
-
-is_atomic()
-{
-    grep -q "ostree" /proc/cmdline
 }
 
 is_ipv6_address()
@@ -703,8 +698,13 @@ prepare_kdump_kernel()
     boot_dirlist=${KDUMP_BOOTDIR:-"/boot /boot/efi /efi /"}
     boot_imglist="$KDUMP_IMG-$kdump_kernelver$KDUMP_IMG_EXT $machine_id/$kdump_kernelver/$KDUMP_IMG"
 
+    # The kernel of OSTree based systems is not in the standard locations.
+    if is_ostree; then
+        boot_dirlist="$(echo /boot/ostree/*) $boot_dirlist"
+    fi
+
     # Use BOOT_IMAGE as reference if possible, strip the GRUB root device prefix in (hd0,gpt1) format
-    boot_img="$(sed "s/^BOOT_IMAGE=\((\S*)\)\?\(\S*\) .*/\2/" /proc/cmdline)"
+    boot_img="$(grep -P -o '^BOOT_IMAGE=(\S+)' /proc/cmdline | sed "s/^BOOT_IMAGE=\((\S*)\)\?\(\S*\)/\2/")"
     if [[ "$boot_img" == *"$kdump_kernelver" ]]; then
         boot_imglist="$boot_img $boot_imglist"
     fi
