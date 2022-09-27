@@ -1,11 +1,11 @@
 %global eppic_ver e8844d3793471163ae4a56d8f95897be9e5bd554
 %global eppic_shortver %(c=%{eppic_ver}; echo ${c:0:7})
-%global mkdf_ver 1.7.0
+%global mkdf_ver 1.7.1
 %global mkdf_shortver %(c=%{mkdf_ver}; echo ${c:0:7})
 
 Name: kexec-tools
-Version: 2.0.23
-Release: 9_1%{?dist}
+Version: 2.0.24
+Release: 5%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -104,6 +104,7 @@ Requires:       systemd-udev%{?_isa}
 #
 # Patches 401 through 500 are meant for s390 kexec-tools enablement
 #
+
 #
 # Patches 501 through 600 are meant for ARM kexec-tools enablement
 #
@@ -111,8 +112,7 @@ Requires:       systemd-udev%{?_isa}
 #
 # Patches 601 onward are generic patches
 #
-Patch601: ./kexec-tools-2.0.22-01-s390_handle_R_390_PLT32DBL_reloc_entries_in_machine_apply_elf_rel_.patch
-Patch602: ./kexec-tools-2.0.23-makedumpfile-sadump-kaslr-fix-failure-of-calculating-kaslr_.patch
+Patch601: ./kexec-tools-2.0.23-makedumpfile-Avoid_false_positive_mem_section_validation_with_vmlinux.patch
 
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
@@ -129,7 +129,6 @@ tar -z -x -v -f %{SOURCE9}
 tar -z -x -v -f %{SOURCE19}
 
 %patch601 -p1
-%patch602 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -225,7 +224,9 @@ install -m 755 -D %{SOURCE33} $RPM_BUILD_ROOT%{_prefix}/lib/kernel/install.d/92-
 
 %ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
 install -m 755 makedumpfile-%{mkdf_ver}/makedumpfile $RPM_BUILD_ROOT/usr/sbin/makedumpfile
+gzip -c makedumpfile-%{mkdf_ver}/makedumpfile.8 > makedumpfile-%{mkdf_ver}/makedumpfile.8.gz
 install -m 644 makedumpfile-%{mkdf_ver}/makedumpfile.8.gz $RPM_BUILD_ROOT/%{_mandir}/man8/makedumpfile.8.gz
+gzip -c makedumpfile-%{mkdf_ver}/makedumpfile.conf.5 > makedumpfile-%{mkdf_ver}/makedumpfile.conf.5.gz
 install -m 644 makedumpfile-%{mkdf_ver}/makedumpfile.conf.5.gz $RPM_BUILD_ROOT/%{_mandir}/man5/makedumpfile.conf.5.gz
 install -m 644 makedumpfile-%{mkdf_ver}/makedumpfile.conf $RPM_BUILD_ROOT/%{_sysconfdir}/makedumpfile.conf.sample
 install -m 755 makedumpfile-%{mkdf_ver}/eppic_makedumpfile.so $RPM_BUILD_ROOT/%{_libdir}/eppic_makedumpfile.so
@@ -409,9 +410,44 @@ fi
 %endif
 
 %changelog
-* Mon Mar 7 2022 Tao Liu <ltao@redhat.com> - 2.0.23-9_1
+* Tue Jul 12 2022 Tao Liu <ltao@redhat.com> - 2.0.24-5
+- kdump-lib: use non-debug kernels first
+- kdump-lib: fix typo in variable name
+
+* Tue Wed 15 2022 Tao Liu <ltao@redhat.com> - 2.0.24-4
+- crashkernel: optimize arm64 reserved size if PAGE_SIZE=4k
+- kdump-lib.sh: Check the output of blkid with sed instead of eval
+
+* Tue Jun 7 2022 Tao Liu <ltao@redhat.com> - 2.0.24-3
+- kdump.sysconfig*: add ignition.firstboot to KDUMP_COMMANDLINE_REMOVE
+
+* Thu May 23 2022 Tao Liu <ltao@redhat.com> - 2.0.24-2
+- remove the upper bound of default crashkernel value example
+- update fadump-howto
+- update kexec-kdump-howto
+- update crashkernel-howto
+- add man documentation for kdumpctl get-default-crashkernel
+- improve get_recommend_size
+- fix a calculation error in get_system_size
+
+* Thu May 5 2022 Tao Liu <ltao@redhat.com> - 2.0.24-1
+- Rebase kexec-tools to v2.0.24
+- Rebase makedumpfile to 1.7.1
+- Avoid false-positive mem_section validation with vmlinux
+
+* Fri Apr 8 2022 Tao Liu <ltao@redhat.com> - 2.0.23-10
 - try to update the crashkernel in GRUB_ETC_DEFAULT after kexec-tools updates the default crashkernel value
 - address the case where there are multiple values for the same kernel arg
+- s390: add support for --reuse-cmdline
+- use slurp_proc_file() in get_command_line()
+- add slurp_proc_file()
+- s390: use KEXEC_ALL_OPTIONS
+- s390: add variable command line size
+- util_lib/elf_info: harden parsing of printk buffer
+- print error when reading with unsupported compression
+- use cycle detection when parsing the prink log_buf
+- use pointer arithmetics for dump_dmesg
+- add generic cycle detection
 
 * Fri Feb 25 2022 Tao Liu <ltao@redhat.com> - 2.0.23-9
 - makedumpfile: sadump, kaslr: fix failure of calculating kaslr_offset
