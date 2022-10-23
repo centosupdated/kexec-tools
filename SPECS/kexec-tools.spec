@@ -1,6 +1,6 @@
 Name: kexec-tools
-Version: 2.0.24
-Release: 7%{?dist}
+Version: 2.0.25
+Release: 2%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -393,6 +393,10 @@ done
 %endif
 
 %changelog
+* Mon Oct 17 2022 Pingfan Liu <piliu@redhat.com> - 2.0.25-2
+- mkdumprd: Improve error messages on non-existing NFS target directories
+- fadump: avoid non-debug kernel use for fadump case
+
 * Sun Sep 18 2022 Pingfan Liu <piliu@redhat.com> - 2.0.24-7
 - kdumpctl: make the kdump.log root-readable-only
 
