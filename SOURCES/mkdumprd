@@ -446,7 +446,3 @@ if ! is_fadump_capable; then
 fi
 
 echo "$dracut_args $@" | xargs dracut
-
-_rc=$?
-sync
-exit $_rc
