@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.25
-Release: 7%{?dist}
+Release: 8%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -428,6 +428,11 @@ fi
 %endif
 
 %changelog
+* Wed Dec 7 2022 Tao Liu <ltao@redhat.com> - 2.0.25-8
+- kexec-tools: ppc64: remove rma_top limit
+- kdumpctl: Optimize _find_kernel_path_by_release regex string
+- kdump.conf: use a simple generator script to maintain
+
 * Fri Nov 25 2022 Tao Liu <ltao@redhat.com> - 2.0.25-7
 - Don't run kdump_check_setup_iscsi in a subshell in order to collect needed network interfaces
 
