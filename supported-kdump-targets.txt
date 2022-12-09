@@ -65,6 +65,7 @@ filesystem:
         ext[234]
         xfs
         nfs
+        virtiofs
 
 firmware:
         BIOS
