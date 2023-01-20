@@ -1,6 +1,6 @@
 Name: kexec-tools
 Version: 2.0.25
-Release: 3%{?dist}
+Release: 5%{?dist}
 License: GPLv2
 Group: Applications/System
 Summary: The kexec/kdump userspace component
@@ -396,6 +396,17 @@ done
 %endif
 
 %changelog
+* Wed Jan 18 2023 Pingfan Liu <piliu@redhat.com> - 2.0.25-5
+ dracut-module-setup: Fix invalid rd.znet command line entry
+ dracut-module-setup: Fix persistent nic name on s390
+
+* Mon Jan  9 2023 Pingfan Liu <piliu@redhat.com> - 2.0.25-4
+- Don't check fs modified when dump target is lvm2 thinp
+- Add dependency of dracut lvmthinpool-monitor module
+- lvm.conf should be check modified if lvm2 thinp enabled
+- Add lvm2 thin provision dump target checker
+- Fix the sync issue for dump_fs
+
 * Fri Dec  2 2022 Pingfan Liu <piliu@redhat.com> - 2.0.25-3
 - kdump.conf: use a simple generator script to maintain
 - Reduce kdump memory consumption by not letting NetworkManager manage unneeded network interfaces
