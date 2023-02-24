@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.25
-Release: 11%{?dist}
+Release: 12%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -428,7 +428,11 @@ fi
 %endif
 
 %changelog
-* Wed Jan 11 2022 Pingfan Liu <piliu@redhat.com> - 2.0.25-11
+* Fri Feb 24 2023 Tao Liu <ltao@redhat.com> - 2.0.25-12
+- Reset crashkernel to default value if newly installed kernel has crashkernel=auto
+- Use the correct command to get architecture
+
+* Wed Jan 11 2023 Pingfan Liu <piliu@redhat.com> - 2.0.25-11
 - ppc64: tackle SRCU hang issue
 
 * Tue Dec 27 2022 Pingfan Liu <piliu@redhat.com> - 2.0.25-10
