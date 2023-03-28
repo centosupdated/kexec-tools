@@ -45,6 +45,7 @@ storage:
         hardware FCoE (qla2xxx, lpfc)
         software FCoE (bnx2fc) (Extra configuration required,
             please read "Note on FCoE" section below)
+        NVMe-FC (qla2xxx, lpfc)
 
 network:
         Hardware using kernel modules: (igb, ixgbe, ice, i40e, e1000e, igc,
@@ -65,6 +66,7 @@ filesystem:
         ext[234]
         xfs
         nfs
+        virtiofs
 
 firmware:
         BIOS
