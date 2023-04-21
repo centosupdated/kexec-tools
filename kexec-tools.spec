@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.26
-Release: 1%{?dist}
+Release: 2%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -450,6 +450,11 @@ fi
 %endif
 
 %changelog
+* Fri Apr 21 2023 Tao Liu <ltao@redhat.com> - 2.0.26-2
+- Rebase makedumpfile to upstream latest(8e8b8814be1)
+- Show how much time kdump has waited for the network to be ready
+- Tell nmcli to not escape colon when getting the path of connection profile
+
 * Fri Apr 7 2023 Tao Liu <ltao@redhat.com> - 2.0.26-1
 - Rebase kexec-tools to v2.0.26
 
