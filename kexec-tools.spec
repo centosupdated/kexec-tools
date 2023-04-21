@@ -117,6 +117,14 @@ Patch602: kexec-tools-2.0.26-0002-kexec-make-a-the-default.patch
 Patch603: kexec-tools-2.0.26-0003-x86-add-devicetree-support.patch
 Patch604: kexec-tools-2.0.26-0004-ppc64-Add-elf-ppc64-file-types-options-and-an-arch-s.patch
 
+Patch620: makedumpfile-1.7.2-0001-Mark-start-of-1.7.3-development-phase-with-ver.patch
+Patch621: makedumpfile-1.7.2-0002-Makefile-Remove-version-from-usr-share-makedum.patch
+Patch622: makedumpfile-1.7.2-0003-IMPLEMENTAION-Add-a-description-of-the-flatten.patch
+Patch623: makedumpfile-1.7.2-0004-Fix-wrong-exclusion-of-slab-pages-on-Linux-6.2.patch
+Patch624: makedumpfile-1.7.2-0005-sadump-fix-failure-of-reading-memory-when-5-le.patch
+Patch625: makedumpfile-1.7.2-0006-1-2-eppic-Fix-incompatible-pointer-type-warnin.patch
+Patch626: makedumpfile-1.7.2-0007-2-2-eppic-Fix-a-warning-about-redefining-ERRMS.patch
+
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
 kernel to boot using the kernel's kexec feature either on a
@@ -135,6 +143,14 @@ tar -z -x -v -f %{SOURCE19}
 %patch602 -p1
 %patch603 -p1
 %patch604 -p1
+
+%patch620 -p1
+%patch621 -p1
+%patch622 -p1
+%patch623 -p1
+%patch624 -p1
+%patch625 -p1
+%patch626 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
