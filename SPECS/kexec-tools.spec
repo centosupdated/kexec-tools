@@ -1,11 +1,11 @@
 %global eppic_ver e8844d3793471163ae4a56d8f95897be9e5bd554
 %global eppic_shortver %(c=%{eppic_ver}; echo ${c:0:7})
-%global mkdf_ver 1.7.1
+%global mkdf_ver 1.7.2
 %global mkdf_shortver %(c=%{mkdf_ver}; echo ${c:0:7})
 
 Name: kexec-tools
-Version: 2.0.24
-Release: 5%{?dist}
+Version: 2.0.25
+Release: 13%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -16,7 +16,7 @@ Source3: kdump.sysconfig.x86_64
 Source4: kdump.sysconfig.i386
 Source5: kdump.sysconfig.ppc64
 Source7: mkdumprd
-Source8: kdump.conf
+Source8: gen-kdump-conf.sh
 Source9: https://github.com/makedumpfile/makedumpfile/archive/%{mkdf_ver}/makedumpfile-%{mkdf_shortver}.tar.gz
 Source10: kexec-kdump-howto.txt
 Source11: fadump-howto.txt
@@ -44,7 +44,8 @@ Source33: 92-crashkernel.install
 Source34: crashkernel-howto.txt
 Source35: kdump-migrate-action.sh
 Source36: kdump-restart.sh
-Source37: supported-kdump-targets.txt
+Source37: 60-fadump.install
+Source38: supported-kdump-targets.txt
 
 #######################################
 # These are sources for mkdumpramfs
@@ -71,7 +72,6 @@ Requires: dracut >= 050
 Requires: dracut-network >= 050
 Requires: dracut-squash >= 050
 Requires: ethtool
-Recommends: zstd
 Recommends: grubby
 Recommends: hostname
 BuildRequires: make
@@ -100,6 +100,7 @@ Requires:       systemd-udev%{?_isa}
 #
 # Patches 301 through 400 are meant for ppc64 kexec-tools enablement
 #
+Patch301: kexec-tools-2.0.25-ppc64-ppc64-remove-rma_top-limit.patch
 
 #
 # Patches 401 through 500 are meant for s390 kexec-tools enablement
@@ -112,7 +113,6 @@ Requires:       systemd-udev%{?_isa}
 #
 # Patches 601 onward are generic patches
 #
-Patch601: ./kexec-tools-2.0.23-makedumpfile-Avoid_false_positive_mem_section_validation_with_vmlinux.patch
 
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
@@ -128,7 +128,7 @@ mkdir -p -m755 kcp
 tar -z -x -v -f %{SOURCE9}
 tar -z -x -v -f %{SOURCE19}
 
-%patch601 -p1
+%patch301 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -154,7 +154,10 @@ cp %{SOURCE21} .
 cp %{SOURCE26} .
 cp %{SOURCE27} .
 cp %{SOURCE34} .
-cp %{SOURCE37} .
+cp %{SOURCE38} .
+
+# Generate kdump.conf file
+%{SOURCE8} %{_target_cpu} > kdump.conf
 
 make
 %ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
@@ -193,8 +196,7 @@ SYSCONFIG=$RPM_SOURCE_DIR/kdump.sysconfig.%{_target_cpu}
 install -m 644 $SYSCONFIG $RPM_BUILD_ROOT%{_sysconfdir}/sysconfig/kdump
 
 install -m 755 %{SOURCE7} $RPM_BUILD_ROOT/usr/sbin/mkdumprd
-install -m 755 %{SOURCE32} $RPM_BUILD_ROOT/usr/sbin/mkfadumprd
-install -m 644 %{SOURCE8} $RPM_BUILD_ROOT%{_sysconfdir}/kdump.conf
+install -m 644 kdump.conf $RPM_BUILD_ROOT%{_sysconfdir}/kdump.conf
 install -m 644 kexec/kexec.8 $RPM_BUILD_ROOT%{_mandir}/man8/kexec.8
 install -m 644 %{SOURCE12} $RPM_BUILD_ROOT%{_mandir}/man8/mkdumprd.8
 install -m 644 %{SOURCE25} $RPM_BUILD_ROOT%{_mandir}/man8/kdumpctl.8
@@ -202,6 +204,7 @@ install -m 755 %{SOURCE20} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-lib.sh
 install -m 755 %{SOURCE23} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-lib-initramfs.sh
 install -m 755 %{SOURCE31} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-logger.sh
 %ifarch ppc64 ppc64le
+install -m 755 %{SOURCE32} $RPM_BUILD_ROOT/usr/sbin/mkfadumprd
 install -m 755 %{SOURCE35} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-migrate-action.sh
 install -m 755 %{SOURCE36} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-restart.sh
 %endif
@@ -215,6 +218,7 @@ install -m 644 %{SOURCE13} $RPM_BUILD_ROOT%{_udevrulesdir}/98-kexec.rules
 %endif
 %ifarch ppc64 ppc64le
 install -m 644 %{SOURCE14} $RPM_BUILD_ROOT%{_udevrulesdir}/98-kexec.rules
+install -m 755 -D %{SOURCE37} $RPM_BUILD_ROOT%{_prefix}/lib/kernel/install.d/60-fadump.install
 %endif
 install -m 644 %{SOURCE15} $RPM_BUILD_ROOT%{_mandir}/man5/kdump.conf.5
 install -m 644 %{SOURCE16} $RPM_BUILD_ROOT%{_unitdir}/kdump.service
@@ -268,13 +272,19 @@ mkdir -p $RPM_BUILD_ROOT/%{dracutlibdir}/modules.d/
 mv $RPM_BUILD_ROOT/etc/kdump-adv-conf/kdump_dracut_modules/* $RPM_BUILD_ROOT/%{dracutlibdir}/modules.d/
 
 %pre
-# save the old default crashkernel values to /tmp/ when upgrading the package
-if ! grep -qs "ostree" /proc/cmdline && [ $1 == 2 ] && grep -q get-default-crashkernel /usr/bin/kdumpctl; then
+# Save the old default crashkernel values to /tmp/ when upgrading the package
+# so kdumpctl later can tell if it should update the kernel crashkernel
+# parameter in the posttrans scriptlet.  Note this feauture of auto-updating
+# the kernel crashkernel parameter currently doesn't support ostree, so skip it
+# for ostree.
+if [ ! -f /run/ostree-booted ] && [ $1 == 2 ] && grep -q get-default-crashkernel /usr/bin/kdumpctl; then
   kdumpctl get-default-crashkernel kdump > /tmp/old_default_crashkernel 2>/dev/null
 %ifarch ppc64 ppc64le
   kdumpctl get-default-crashkernel fadump > /tmp/old_default_crashkernel_fadump 2>/dev/null
 %endif
 fi
+# don't block package update
+:
 
 %post
 # Initial installation
@@ -342,10 +352,15 @@ do
 done
 
 %posttrans
-# try to reset kernel crashkernel value to new default value when upgrading
-# the package
-if ! grep -qs "ostree" /proc/cmdline && [ $1 == 1 ]; then
-  kdumpctl reset-crashkernel-after-update
+# Try to reset kernel crashkernel value to new default value based on the old
+# default value or set up crasherkernel value for osbuild
+#
+# Note
+#  1. Skip ostree systems as they are not supported.
+#  2. "[ $1 == 1 ]" in posttrans scriptlet means both install and upgrade. The
+#     former case is used to set up crashkernel for osbuild
+if [ ! -f /run/ostree-booted ] && [ $1 == 1 ]; then
+  kdumpctl _reset-crashkernel-after-update
   rm /tmp/old_default_crashkernel 2>/dev/null
 %ifarch ppc64 ppc64le
   rm /tmp/old_default_crashkernel_fadump 2>/dev/null
@@ -361,8 +376,11 @@ fi
 %ifarch %{ix86} x86_64 ppc64 s390x ppc64le aarch64
 /usr/sbin/makedumpfile
 %endif
-/usr/sbin/mkdumprd
+%ifarch ppc64 ppc64le
 /usr/sbin/mkfadumprd
+%{_prefix}/lib/kernel/install.d/60-fadump.install
+%endif
+/usr/sbin/mkdumprd
 /usr/sbin/vmcore-dmesg
 %{_bindir}/*
 %{_datadir}/kdump
@@ -410,18 +428,101 @@ fi
 %endif
 
 %changelog
+* Fri Mar 10 2023 Tao Liu <ltao@redhat.com> - 2.0.25-13
+- kdump-lib: Add the CoreOS kernel dir to the boot_dirlist
+- kdump-lib: attempt to fix BOOT_IMAGE detection
+- kdump-lib: change how ostree based systems are detected
+- kdump-lib: clear up references to Atomic/CoreOS
+
+* Fri Feb 24 2023 Tao Liu <ltao@redhat.com> - 2.0.25-12
+- Reset crashkernel to default value if newly installed kernel has crashkernel=auto
+- Use the correct command to get architecture
+
+* Wed Jan 11 2023 Pingfan Liu <piliu@redhat.com> - 2.0.25-11
+- ppc64: tackle SRCU hang issue
+
+* Tue Dec 27 2022 Pingfan Liu <piliu@redhat.com> - 2.0.25-10
+- Update supported-kdump-targets.txt
+- dracut-module-setup.sh: skip installing driver for the loopback interface
+- Don't try to update crashkernel when bootloader is not installed
+- dracut-module-setup.sh: also install the driver of physical NIC for Hyper-V VM with accelerated networking
+- fadump: use 'zstd' as the default compression method
+- fadump: fix default initrd backup and restore logic
+- fadump: add a kernel install hook to clean up fadump initramfs
+- fadump: avoid status check while starting in fadump mode
+- spec: only install mkfadumprd for ppc
+- fadump: preserve file modification time to help with hardlinking
+- fadump: do not use squash to reduce image size
+
+* Mon Dec 19 2022 Tao Liu <ltao@redhat.com> - 2.0.25-9
+- Add virtiofs to kdump supported-kdump-targets.txt
+- dracut-module-setup.sh: stop overwriting dracut's trap handler
+
+* Wed Dec 7 2022 Tao Liu <ltao@redhat.com> - 2.0.25-8
+- kexec-tools: ppc64: remove rma_top limit
+- kdumpctl: Optimize _find_kernel_path_by_release regex string
+- kdump.conf: use a simple generator script to maintain
+
+* Fri Nov 25 2022 Tao Liu <ltao@redhat.com> - 2.0.25-7
+- Don't run kdump_check_setup_iscsi in a subshell in order to collect needed network interfaces
+
+* Thu Nov 24 2022 Tao Liu <ltao@redhat.com> - 2.0.25-6
+- Simplify setup_znet by copying connection profile to initrd
+- Wait for the network to be truly ready before dumping vmcore
+- Address the cases where a NIC has a different name in kdump kernel
+- Reduce kdump memory consumption by only installing needed NIC drivers
+- Reduce kdump memory consumption by not letting NetworkManager manage unneeded network interfaces
+- Set up kdump network by directly copying NM connection profile to initrd
+- Stop dracut 35network-manager from running nm-initrd-generator
+- Apply the timeout configuration of nm-initrd-generator
+- Determine whether IPv4 or IPv6 is needed
+- Add functions to copy NetworkManage connection profiles to the initramfs
+- Fix error for vlan over team network interface
+
+* Fri Nov 11 2022 Tao Liu <ltao@redhat.com> - 2.0.25-5
+- Don't check fs modified when dump target is lvm2 thinp
+- Add dependency of dracut lvmthinpool-monitor module
+- lvm.conf should be check modified if lvm2 thinp enabled
+- Add lvm2 thin provision dump target checker
+- Fix the sync issue for dump_fs
+
+* Tue Nov 1 2022 Tao Liu <ltao@redhat.com> - 2.0.25-4
+- Rebase makedumpfile to 1.7.2
+- Include the memory overhead cost of cryptsetup when estimating the memory requirement for LUKS-encrypted target
+- Choosing the most memory-consuming key slot when estimating the memory requirement for LUKS-encrypted target
+- Skip reading /etc/defaut/grub for s390x
+- Only try to reset crashkernel for osbuild during package install
+- Prefix reset-crashkernel-{for-installed_kernel,after-update} with underscore
+- use /run/ostree-booted to tell if scriptlet is running on OSTree system
+
+* Wed Oct 26 2022 Tao Liu <ltao@redhat.com> - 2.0.25-3
+- virtiofs support for kexec-tools
+- Seperate dracut and dracut-squash compressor for zstd
+
+* Mon Oct 17 2022 Tao Liu <ltao@redhat.com> - 2.0.25-2
+- mkdumprd: Improve error messages on non-existing NFS target directories
+- fadump: avoid non-debug kernel use for fadump case
+
+* Wed Sep 21 2022 Tao Liu <ltao@redhat.com> - 2.0.25-1
+- Rebase kexec-tools to v2.0.25
+- remind the users to run zipl after calling grubby on s390x
+- remove useless --zipl when calling grubby to update kernel command line
+- skip updating /etc/default/grub for s390x
+- Allow to update kexec-tools using virt-customize for cloud base image
+- kdumpctl: make the kdump.log root-readable-only
+
 * Tue Jul 12 2022 Tao Liu <ltao@redhat.com> - 2.0.24-5
 - kdump-lib: use non-debug kernels first
 - kdump-lib: fix typo in variable name
 
-* Tue Wed 15 2022 Tao Liu <ltao@redhat.com> - 2.0.24-4
+* Wed Jun 15 2022 Tao Liu <ltao@redhat.com> - 2.0.24-4
 - crashkernel: optimize arm64 reserved size if PAGE_SIZE=4k
 - kdump-lib.sh: Check the output of blkid with sed instead of eval
 
 * Tue Jun 7 2022 Tao Liu <ltao@redhat.com> - 2.0.24-3
 - kdump.sysconfig*: add ignition.firstboot to KDUMP_COMMANDLINE_REMOVE
 
-* Thu May 23 2022 Tao Liu <ltao@redhat.com> - 2.0.24-2
+* Mon May 23 2022 Tao Liu <ltao@redhat.com> - 2.0.24-2
 - remove the upper bound of default crashkernel value example
 - update fadump-howto
 - update kexec-kdump-howto

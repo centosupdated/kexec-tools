@@ -11,10 +11,10 @@ MKFADUMPRD="/sbin/mkfadumprd"
 DRACUT_MODULES_FILE="/usr/lib/dracut/modules.txt"
 SAVE_PATH=/var/crash
 SSH_KEY_LOCATION="/root/.ssh/kdump_id_rsa"
-INITRD_CHECKSUM_LOCATION="/boot/.fadump_initrd_checksum"
 DUMP_TARGET=""
 DEFAULT_INITRD=""
 DEFAULT_INITRD_BAK=""
+INITRD_CHECKSUM_LOCATION=""
 KDUMP_INITRD=""
 TARGET_INITRD=""
 FADUMP_REGISTER_SYS_NODE="/sys/kernel/fadump_registered"
@@ -44,9 +44,16 @@ fi
 
 single_instance_lock()
 {
-	local rc timeout=5
+	local rc timeout=5 lockfile
 
-	if ! exec 9> /var/lock/kdump; then
+	if [[ -d /run/lock ]]; then
+		lockfile=/run/lock/kdump
+	else
+		# when updating package using virt-customize, /run/lock doesn't exist
+		lockfile=/tmp/kdump.lock
+	fi
+
+	if ! exec 9> $lockfile; then
 		derror "Create file lock failed"
 		exit 1
 	fi
@@ -181,7 +188,8 @@ backup_default_initrd()
 		sha1sum "$DEFAULT_INITRD" > "$INITRD_CHECKSUM_LOCATION"
 		if ! cp "$DEFAULT_INITRD" "$DEFAULT_INITRD_BAK"; then
 			dwarn "WARNING: failed to backup $DEFAULT_INITRD."
-			rm -f "$DEFAULT_INITRD_BAK"
+			rm -f -- "$INITRD_CHECKSUM_LOCATION"
+			rm -f -- "$DEFAULT_INITRD_BAK"
 		fi
 	fi
 }
@@ -232,7 +240,7 @@ check_config()
 			fi
 			config_opt=_target
 			;;
-		ext[234] | minix | btrfs | xfs | nfs | ssh)
+		ext[234] | minix | btrfs | xfs | nfs | ssh | virtiofs)
 			config_opt=_target
 			;;
 		sshkey | path | core_collector | kdump_post | kdump_pre | extra_bins | extra_modules | failure_action | default | final_action | force_rebuild | force_no_rebuild | fence_kdump_args | fence_kdump_nodes | auto_reset_crashkernel) ;;
@@ -307,6 +315,7 @@ setup_initrd()
 	fi
 
 	DEFAULT_INITRD_BAK="$KDUMP_BOOTDIR/.$(basename "$DEFAULT_INITRD").default"
+	INITRD_CHECKSUM_LOCATION="$DEFAULT_INITRD_BAK.checksum"
 	if [[ $DEFAULT_DUMP_MODE == "fadump" ]]; then
 		TARGET_INITRD="$DEFAULT_INITRD"
 
@@ -380,6 +389,7 @@ check_files_modified()
 
 	# HOOKS is mandatory and need to check the modification time
 	files="$files $HOOKS"
+	is_lvm2_thinp_dump_target && files="$files $LVM_CONF"
 	check_exist "$files" && check_executable "$EXTRA_BINS" || return 2
 
 	for file in $files; do
@@ -468,8 +478,9 @@ check_fs_modified()
 	fi
 
 	# No need to check in case of raw target.
-	# Currently we do not check also if ssh/nfs target is specified
-	if is_ssh_dump_target || is_nfs_dump_target || is_raw_dump_target; then
+	# Currently we do not check also if ssh/nfs/virtiofs/thinp target is specified
+	if is_ssh_dump_target || is_nfs_dump_target || is_raw_dump_target ||
+		is_virtiofs_dump_target || is_lvm2_thinp_dump_target; then
 		return 0
 	fi
 
@@ -666,6 +677,7 @@ load_kdump()
 	# and release it.
 	exec 12>&2
 	exec 2>> $KDUMP_LOG_PATH/kdump.log
+	chmod 600 $KDUMP_LOG_PATH/kdump.log
 	PS4='+ $(date "+%Y-%m-%d %H:%M:%S") ${BASH_SOURCE}@${LINENO}: '
 	set -x
 
@@ -1068,7 +1080,7 @@ start()
 		return 1
 	fi
 
-	if check_current_status; then
+	if [[ $DEFAULT_DUMP_MODE == "kdump" ]] && check_current_kdump_status; then
 		dwarn "Kdump already running: [WARNING]"
 		return 0
 	fi
@@ -1212,7 +1224,7 @@ do_estimate()
 	local kdump_mods
 	local -A large_mods
 	local baseline
-	local kernel_size mod_size initrd_size baseline_size runtime_size reserved_size estimated_size recommended_size
+	local kernel_size mod_size initrd_size baseline_size runtime_size reserved_size estimated_size recommended_size _cryptsetup_overhead
 	local size_mb=$((1024 * 1024))
 
 	setup_initrd
@@ -1261,12 +1273,22 @@ do_estimate()
 	for _dev in $(get_all_kdump_crypt_dev); do
 		_crypt_info=$(cryptsetup luksDump "/dev/block/$_dev")
 		[[ $(echo "$_crypt_info" | sed -n "s/^Version:\s*\(.*\)/\1/p") == "2" ]] || continue
-		for _mem in $(echo "$_crypt_info" | sed -n "s/\sMemory:\s*\(.*\)/\1/p" | sort -n); do
+		for _mem in $(echo "$_crypt_info" | sed -n "s/\sMemory:\s*\(.*\)/\1/p" | sort -n -r); do
 			crypt_size=$((crypt_size + _mem * 1024))
 			break
 		done
 	done
-	[[ $crypt_size -ne 0 ]] && echo -e "Encrypted kdump target requires extra memory, assuming using the keyslot with minimun memory requirement\n"
+
+	if [[ $crypt_size -ne 0 ]]; then
+		if [[ $(uname -m) == aarch64 ]]; then
+			_cryptsetup_overhead=50
+		else
+			_cryptsetup_overhead=20
+		fi
+
+		crypt_size=$((crypt_size + _cryptsetup_overhead * size_mb))
+		echo -e "Encrypted kdump target requires extra memory, assuming using the keyslot with maximum memory requirement\n"
+	fi
 
 	estimated_size=$((kernel_size + mod_size + initrd_size + runtime_size + crypt_size))
 	if [[ $baseline_size -gt $estimated_size ]]; then
@@ -1360,7 +1382,7 @@ _filter_grubby_kernel_str()
 _find_kernel_path_by_release()
 {
 	local _release="$1" _grubby_kernel_str _kernel_path
-	_grubby_kernel_str=$(grubby --info ALL | grep "^kernel=.*$_release")
+	_grubby_kernel_str=$(grubby --info ALL | grep "^kernel=.*$_release\"$")
 	_kernel_path=$(_filter_grubby_kernel_str "$_grubby_kernel_str")
 	if [[ -z $_kernel_path ]]; then
 		derror "kernel $_release doesn't exist"
@@ -1381,26 +1403,25 @@ _get_current_running_kernel_path()
 	fi
 }
 
-_update_grub()
+_update_kernel_cmdline()
 {
 	local _kernel_path=$1 _crashkernel=$2 _dump_mode=$3 _fadump_val=$4
 
-	if is_atomic; then
+	if is_ostree; then
 		if rpm-ostree kargs | grep -q "crashkernel="; then
 			rpm-ostree kargs --replace="crashkernel=$_crashkernel"
 		else
 			rpm-ostree kargs --append="crashkernel=$_crashkernel"
 		fi
 	else
-		[[ -f /etc/zipl.conf ]] && zipl_arg="--zipl"
-		grubby --args "crashkernel=$_crashkernel" --update-kernel "$_kernel_path" $zipl_arg
+		grubby --args "crashkernel=$_crashkernel" --update-kernel "$_kernel_path"
 		if [[ $_dump_mode == kdump ]]; then
 			grubby --remove-args="fadump" --update-kernel "$_kernel_path"
 		else
 			grubby --args="fadump=$_fadump_val" --update-kernel "$_kernel_path"
 		fi
 	fi
-	[[ $zipl_arg ]] && zipl > /dev/null
+	[[ -f /etc/zipl.conf ]] && zipl > /dev/null
 }
 
 _valid_grubby_kernel_path()
@@ -1447,6 +1468,10 @@ GRUB_ETC_DEFAULT="/etc/default/grub"
 _update_kernel_arg_in_grub_etc_default()
 {
 	local _para=$1 _val=$2 _para_val
+
+	if [[ $(uname -m) == s390x ]]; then
+		return
+	fi
 
 	if [[ -n $_val ]]; then
 		_para_val="$_para=$_val"
@@ -1515,18 +1540,18 @@ reset_crashkernel()
 		esac
 	done
 
-	# 1. CoreOS uses "rpm-ostree kargs" instead of grubby to manage kernel command
-	#    line. --kernel=ALL doesn't make sense for CoreOS.
-	# 2. CoreOS doesn't support POWER so the dump mode is always kdump.
+	# 1. OSTree systems use "rpm-ostree kargs" instead of grubby to manage kernel command
+	#    line. --kernel=ALL doesn't make sense for OStree.
+	# 2. We don't have any OSTree POWER systems so the dump mode is always kdump.
 	# 3. "rpm-ostree kargs" would prompt the user to reboot the system after
 	#    modifying the kernel command line so there is no need for kexec-tools
 	#    to repeat it.
-	if is_atomic; then
+	if is_ostree; then
 		_old_crashkernel=$(rpm-ostree kargs | sed -n -E 's/.*(^|\s)crashkernel=(\S*).*/\2/p')
 		_new_dump_mode=kdump
 		_new_crashkernel=$(kdump_get_arch_recommend_crashkernel "$_new_dump_mode")
 		if [[ $_old_crashkernel != "$_new_crashkernel" ]]; then
-			_update_grub "" "$_new_crashkernel" "$_new_dump_mode" ""
+			_update_kernel_cmdline "" "$_new_crashkernel" "$_new_dump_mode" ""
 			if [[ $_reboot == yes ]]; then
 				systemctl reboot
 			fi
@@ -1594,7 +1619,7 @@ reset_crashkernel()
 		_old_crashkernel=$(get_grub_kernel_boot_parameter "$_kernel" crashkernel)
 		_old_fadump_val=$(get_grub_kernel_boot_parameter "$_kernel" fadump)
 		if [[ $_old_crashkernel != "$_new_crashkernel" || $_old_fadump_val != "$_new_fadump_val" ]]; then
-			_update_grub "$_kernel" "$_new_crashkernel" "$_new_dump_mode" "$_new_fadump_val"
+			_update_kernel_cmdline "$_kernel" "$_new_crashkernel" "$_new_dump_mode" "$_new_fadump_val"
 			if [[ $_reboot != yes ]]; then
 				if [[ $_old_crashkernel != "$_new_crashkernel" ]]; then
 					_what_is_updated="Updated crashkernel=$_new_crashkernel"
@@ -1613,6 +1638,15 @@ reset_crashkernel()
 	fi
 }
 
+_is_bootloader_installed()
+{
+	if [[ $(uname -m) == s390x ]]; then
+		test -f /etc/zipl.conf
+	else
+		test -f /boot/grub2/grub.cfg
+	fi
+}
+
 # update the crashkernel value in GRUB_ETC_DEFAULT if necessary
 #
 # called by reset_crashkernel_after_update and inherit its array variable
@@ -1621,6 +1655,10 @@ update_crashkernel_in_grub_etc_default_after_update()
 {
 	local _crashkernel _fadump_val
 	local _dump_mode _old_default_crashkernel _new_default_crashkernel
+
+	if [[ $(uname -m) == s390x ]]; then
+		return
+	fi
 
 	_crashkernel=$(_read_kernel_arg_in_grub_etc_default crashkernel)
 
@@ -1647,6 +1685,10 @@ reset_crashkernel_after_update()
 	local _kernel _crashkernel _dump_mode _fadump_val _old_default_crashkernel _new_default_crashkernel
 	declare -A _crashkernel_vals
 
+	if ! _is_bootloader_installed; then
+		return
+	fi
+
 	_crashkernel_vals[old_kdump]=$(cat /tmp/old_default_crashkernel 2> /dev/null)
 	_crashkernel_vals[old_fadump]=$(cat /tmp/old_default_crashkernel_fadump 2> /dev/null)
 	_crashkernel_vals[new_kdump]=$(get_default_crashkernel kdump)
@@ -1663,7 +1705,7 @@ reset_crashkernel_after_update()
 			if [[ $_crashkernel == "$_old_default_crashkernel" ]] &&
 				[[ $_new_default_crashkernel != "$_old_default_crashkernel" ]]; then
 				_fadump_val=$(get_grub_kernel_boot_parameter "$_kernel" fadump)
-				if _update_grub "$_kernel" "$_new_default_crashkernel" "$_dump_mode" "$_fadump_val"; then
+				if _update_kernel_cmdline "$_kernel" "$_new_default_crashkernel" "$_dump_mode" "$_fadump_val"; then
 					echo "For kernel=$_kernel, crashkernel=$_new_default_crashkernel now."
 				fi
 			fi
@@ -1697,6 +1739,12 @@ reset_crashkernel_for_installed_kernel()
 	local _installed_kernel _running_kernel _crashkernel _crashkernel_running
 	local _dump_mode_running _fadump_val_running
 
+	# During package install, only try to reset crashkernel for osbuild
+	# thus to avoid calling grubby when installing os via anaconda
+	if ! _is_bootloader_installed && ! _is_osbuild; then
+		return
+	fi
+
 	if ! _installed_kernel=$(_find_kernel_path_by_release "$1"); then
 		exit 1
 	fi
@@ -1719,9 +1767,11 @@ reset_crashkernel_for_installed_kernel()
 	_fadump_val_running=$(get_grub_kernel_boot_parameter "$_kernel" fadump)
 
 	if [[ $_crashkernel != "$_crashkernel_running" ]]; then
-		if _update_grub "$_installed_kernel" "$_crashkernel_running" "$_dump_mode_running" "$_fadump_val_running"; then
+		if _update_kernel_cmdline "$_installed_kernel" "$_crashkernel_running" "$_dump_mode_running" "$_fadump_val_running"; then
 			echo "kexec-tools has reset $_installed_kernel to use the new default crashkernel value $_crashkernel_running"
 		fi
+	elif [[ $_crashkernel == auto ]]; then
+		reset_crashkernel "--kernel=$_installed_kernel"
 	fi
 }
 
@@ -1790,12 +1840,12 @@ main()
 		shift
 		reset_crashkernel "$@"
 		;;
-	reset-crashkernel-after-update)
+	_reset-crashkernel-after-update)
 		if [[ $(kdump_get_conf_val auto_reset_crashkernel) != no ]]; then
 			reset_crashkernel_after_update
 		fi
 		;;
-	reset-crashkernel-for-installed_kernel)
+	_reset-crashkernel-for-installed_kernel)
 		if [[ $(kdump_get_conf_val auto_reset_crashkernel) != no ]]; then
 			reset_crashkernel_for_installed_kernel "$2"
 		fi
