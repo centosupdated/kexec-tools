@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.26
-Release: 7%{?dist}
+Release: 8%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -414,6 +414,9 @@ fi
 %endif
 
 %changelog
+* Tue Jul 4 2023 Tao Liu <ltao@redhat.com> - 2.0.26-8
+- spec: kdump/ppc64: make servicelog_notify silent when there are no errors
+
 * Wed Jun 21 2023 Tao Liu <ltao@redhat.com> - 2.0.26-7
 - kdumpctl: Fix temporary directory location
 - kdump-lib: Match 64k debug kernel in prepare_kdump_bootinfo()
