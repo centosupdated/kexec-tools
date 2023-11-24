@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.27
-Release: 4%{?dist}
+Release: 5%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -408,6 +408,9 @@ fi
 %endif
 
 %changelog
+* Fri Nov 24 2023 Tao Liu <ltao@redhat.com> - 2.0.27-5
+- kdumpctl: Only returns immediately after an error occurs in check_*_modified
+
 * Thu Nov 16 2023 Tao Liu <ltao@redhat.com> - 2.0.27-4
 - kdump-lib.sh: add extra 64M to default crashkernel if sme/sev is active
 - Allow _crashkernel_add to address larger memory ranges
