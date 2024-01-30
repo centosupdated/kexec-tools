@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.27
-Release: 7%{?dist}
+Release: 8%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -408,6 +408,9 @@ fi
 %endif
 
 %changelog
+* Tue Jan 30 2024 Tao Liu <ltao@redhat.com> - 2.0.27-8
+- dracut-module-setup: Skip initrd-cleanup and initrd-parse-etc in kdump
+
 * Wed Jan 3 2024 Tao Liu <ltao@redhat.com> - 2.0.27-7
 - Explain the auto_reset_crashkernel option in more details
 - Use the same /etc/resolve.conf in kdump initrd if it's managed manually
