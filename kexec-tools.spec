@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.27
-Release: 8%{?dist}
+Release: 9%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -410,6 +410,9 @@ fi
 %endif
 
 %changelog
+* Wed May 08 2024 Tao Liu <ltao@redhat.com> - 2.0.27-9
+- kexec_file: add kexec_file flag to support debug printing
+
 * Tue Jan 30 2024 Tao Liu <ltao@redhat.com> - 2.0.27-8
 - dracut-module-setup: Skip initrd-cleanup and initrd-parse-etc in kdump
 
