@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.27
-Release: 9%{?dist}
+Release: 10%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -410,6 +410,11 @@ fi
 %endif
 
 %changelog
+* Tue May 14 2024 Tao Liu <ltao@redhat.com> - 2.0.27-10
+- mkdumprd: Fix makedumpfile parameter check.
+- Install the driver of physical device for a SR-IOV virtual device
+- Try to install PHY and MDIO bus drivers explicitly
+
 * Wed May 08 2024 Tao Liu <ltao@redhat.com> - 2.0.27-9
 - kexec_file: add kexec_file flag to support debug printing
 
