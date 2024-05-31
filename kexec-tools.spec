@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.27
-Release: 10%{?dist}
+Release: 11%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -410,6 +410,9 @@ fi
 %endif
 
 %changelog
+* Fri May 31 2024 Tao Liu <ltao@redhat.com> - 2.0.27-11
+- sysconfig: add pcie_ports compat to KDUMP_COMMANDLINE_APPEND on x86_64
+
 * Tue May 14 2024 Tao Liu <ltao@redhat.com> - 2.0.27-10
 - mkdumprd: Fix makedumpfile parameter check.
 - Install the driver of physical device for a SR-IOV virtual device
