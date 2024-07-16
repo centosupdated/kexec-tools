@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.27
-Release: 12%{?dist}
+Release: 13%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -410,6 +410,12 @@ fi
 %endif
 
 %changelog
+* Tue Jul 16 2024 Tao Liu <ltao@redhat.com> - 2.0.27-13
+- kdump-lib: Drop 'file' dependency in is_uki
+- kdumpctl.8: Add description to reset-crashkernel --reboot
+- kdumpctl: Fix misleading message and erratic reboot in reset_crashkernel
+- kdumpctl: Drop default kexec '-d' option
+
 * Thu Jun 27 2024 Tao Liu <ltao@redhat.com> - 2.0.27-12
 - ppc64le: replace kernel cmdline maxcpu=1 with nr_cpus=1
 
