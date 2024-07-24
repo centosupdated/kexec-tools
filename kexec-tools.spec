@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.27
-Release: 13%{?dist}
+Release: 14%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -410,6 +410,10 @@ fi
 %endif
 
 %changelog
+* Wed Jul 24 2024 Tao Liu <ltao@redhat.com> - 2.0.27-14
+- lib: Ensure we don't find bind mounts for device target
+- dracut: Disable ostree-prepare-root
+
 * Tue Jul 16 2024 Tao Liu <ltao@redhat.com> - 2.0.27-13
 - kdump-lib: Drop 'file' dependency in is_uki
 - kdumpctl.8: Add description to reset-crashkernel --reboot
