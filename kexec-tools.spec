@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.27
-Release: 14%{?dist}
+Release: 15%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -410,6 +410,9 @@ fi
 %endif
 
 %changelog
+* Wed Aug 7 2024 Tao Liu <ltao@redhat.com> - 2.0.27-15
+- Support setting up Open vSwitch (Ovs) Bridge network
+
 * Wed Jul 24 2024 Tao Liu <ltao@redhat.com> - 2.0.27-14
 - lib: Ensure we don't find bind mounts for device target
 - dracut: Disable ostree-prepare-root
