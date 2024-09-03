@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.27
-Release: 14.1%{?dist}
+Release: 15.1%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -417,6 +417,12 @@ fi
 %endif
 
 %changelog
+* Tue Sep 03 2024 Davide Cavalca <dcavalca@centosproject.org> - 2.0.27-15.1
+- Merge upstream changes for Hyperscale
+
+* Wed Aug 7 2024 Tao Liu <ltao@redhat.com> - 2.0.27-15
+- Support setting up Open vSwitch (Ovs) Bridge network
+
 * Thu Aug 01 2024 Michel Lind <salimma@centosproject.org> - 2.0.27-14.1
 - weaken dracut requirements; not needed in most use cases
 
