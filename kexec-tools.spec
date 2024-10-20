@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.27
-Release: 17%{?dist}
+Release: 18%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -410,6 +410,9 @@ fi
 %endif
 
 %changelog
+* Mon Oct 21 2024 Tao Liu <ltao@redhat.com> - 2.0.27-18
+- Return the correct exit code of rebuild initrd
+
 * Tue Oct 8 2024 Tao Liu <ltao@redhat.com> - 2.0.27-17
 - Introduce vmcore creation notification to kdump
 
