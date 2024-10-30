@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.27
-Release: 15.1%{?dist}
+Release: 18.1%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -417,6 +417,18 @@ fi
 %endif
 
 %changelog
+* Wed Oct 30 2024 Davide Cavalca <dcavalca@centosproject.org> - 2.0.27-18.1
+- Merge upstream changes for Hyperscale
+
+* Mon Oct 21 2024 Tao Liu <ltao@redhat.com> - 2.0.27-18
+- Return the correct exit code of rebuild initrd
+
+* Tue Oct 8 2024 Tao Liu <ltao@redhat.com> - 2.0.27-17
+- Introduce vmcore creation notification to kdump
+
+* Tue Sep 10 2024 Tao Liu <ltao@redhat.com> - 2.0.27-16
+- Revert "lib: Ensure we don't find bind mounts for device target"
+
 * Tue Sep 03 2024 Davide Cavalca <dcavalca@centosproject.org> - 2.0.27-15.1
 - Merge upstream changes for Hyperscale
 
