@@ -4,8 +4,8 @@
 %global mkdf_shortver %(c=%{mkdf_ver}; echo ${c:0:7})
 
 Name: kexec-tools
-Version: 2.0.27
-Release: 18%{?dist}
+Version: 2.0.29
+Release: 1%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -113,8 +113,6 @@ Requires:       systemd-udev%{?_isa}
 #
 # Patches 601 onward are generic patches
 #
-Patch601: kexec-update-manpage-with-explicit-mention-of-clean-.patch
-Patch602: kexec_file-add-kexec_file-flag-to-support-debug-prin.patch
 
 %description
 kexec-tools provides /sbin/kexec binary that facilitates a new
@@ -129,9 +127,6 @@ component of the kernel's kexec feature.
 mkdir -p -m755 kcp
 tar -z -x -v -f %{SOURCE9}
 tar -z -x -v -f %{SOURCE19}
-
-%patch601 -p1
-%patch602 -p1
 
 %ifarch ppc
 %define archdef ARCH=ppc
@@ -410,6 +405,10 @@ fi
 %endif
 
 %changelog
+* Wed Nov 6 2024 Tao Liu <ltao@redhat.com> - 2.0.29-1
+- Release 2.0.29-1
+- Rebase makedumpfile to v1.7.6
+
 * Mon Oct 21 2024 Tao Liu <ltao@redhat.com> - 2.0.27-18
 - Return the correct exit code of rebuild initrd
 
