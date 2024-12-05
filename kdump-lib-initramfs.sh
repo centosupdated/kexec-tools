@@ -155,9 +155,14 @@ is_nfs_dump_target()
 	return 1
 }
 
+fs_dump_target()
+{
+	kdump_get_conf_val "ext[234]\|xfs\|btrfs\|minix\|virtiofs"
+}
+
 is_fs_dump_target()
 {
-	[ -n "$(kdump_get_conf_val "ext[234]\|xfs\|btrfs\|minix\|virtiofs")" ]
+	[ -n "$(fs_dump_target)" ]
 }
 
 is_lvm2_thinp_device()
