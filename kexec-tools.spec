@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.29
-Release: 3%{?dist}
+Release: 4%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -407,6 +407,9 @@ fi
 %endif
 
 %changelog
+* Fri Jan 10 2025 Tao Liu <ltao@redhat.com> - 2.0.29-4
+- kdump.service: Replace ConditionKernelCommandLine with ExecCondition
+
 * Fri Dec 13 2024 Tao Liu <ltao@redhat.com> - 2.0.29-3
 - fadump: fix passing additional parameters for capture kernel
 - fadump: pass additional parameters for capture kernel
