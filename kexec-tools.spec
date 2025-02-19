@@ -5,7 +5,7 @@
 
 Name: kexec-tools
 Version: 2.0.29
-Release: 1.1%{?dist}
+Release: 5.1%{?dist}
 License: GPLv2
 Summary: The kexec/kdump userspace component
 
@@ -46,6 +46,7 @@ Source35: kdump-migrate-action.sh
 Source36: kdump-restart.sh
 Source37: 60-fadump.install
 Source38: supported-kdump-targets.txt
+Source39: 99-kdump.conf
 
 #######################################
 # These are sources for mkdumpramfs
@@ -186,7 +187,7 @@ mkdir -p -m755 $RPM_BUILD_ROOT%{_udevrulesdir}
 mkdir -p $RPM_BUILD_ROOT%{_unitdir}
 mkdir -p -m755 $RPM_BUILD_ROOT%{_bindir}
 mkdir -p -m755 $RPM_BUILD_ROOT%{_libdir}
-mkdir -p -m755 $RPM_BUILD_ROOT%{_prefix}/lib/kdump
+mkdir -p -m755 $RPM_BUILD_ROOT%{_prefix}/lib/kdump/dracut.conf.d
 mkdir -p -m755 $RPM_BUILD_ROOT%{_sharedstatedir}/kdump
 install -m 755 %{SOURCE1} $RPM_BUILD_ROOT%{_bindir}/kdumpctl
 
@@ -208,6 +209,7 @@ install -m 644 %{SOURCE25} $RPM_BUILD_ROOT%{_mandir}/man8/kdumpctl.8
 install -m 755 %{SOURCE20} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-lib.sh
 install -m 755 %{SOURCE23} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-lib-initramfs.sh
 install -m 755 %{SOURCE31} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-logger.sh
+install -m 644 %{SOURCE39} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/dracut.conf.d/99-kdump.conf
 %ifarch ppc64 ppc64le
 install -m 755 %{SOURCE32} $RPM_BUILD_ROOT/usr/sbin/mkfadumprd
 install -m 755 %{SOURCE35} $RPM_BUILD_ROOT%{_prefix}/lib/kdump/kdump-migrate-action.sh
@@ -412,6 +414,25 @@ fi
 %endif
 
 %changelog
+* Wed Feb 19 2025 Davide Cavalca <dcavalca@centosproject.org> - 2.0.29-5.1
+- Merge upstream changes for Hyperscale
+
+* Fri Jan 17 2025 Tao Liu <ltao@redhat.com> - 2.0.29-5
+- 99-kdump.conf: Omit nouveau and amdgpu module
+
+* Fri Jan 10 2025 Tao Liu <ltao@redhat.com> - 2.0.29-4
+- kdump.service: Replace ConditionKernelCommandLine with ExecCondition
+
+* Fri Dec 13 2024 Tao Liu <ltao@redhat.com> - 2.0.29-3
+- fadump: fix passing additional parameters for capture kernel
+- fadump: pass additional parameters for capture kernel
+
+* Fri Dec 6 2024 Tao Liu <ltao@redhat.com> - 2.0.29-2
+- Re-introduce vmcore creation notification to kdump
+- Revert "Introduce vmcore creation notification to kdump"
+- Add kdump dracut config
+- kdump-lib-initramfs: Improve mount point retrieval logic
+
 * Tue Dec 03 2024 Michel Lind <salimma@centosproject.org> - 2.0.29-1.1
 - Merge upstream changes for Hyperscale
 

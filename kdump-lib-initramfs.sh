@@ -8,7 +8,6 @@ KDUMP_CONFIG_FILE="/etc/kdump.conf"
 FENCE_KDUMP_CONFIG_FILE="/etc/sysconfig/fence_kdump"
 FENCE_KDUMP_SEND="/usr/libexec/fence_kdump_send"
 LVM_CONF="/etc/lvm/lvm.conf"
-VMCORE_CREATION_STATUS="/var/crash/vmcore-creation.status"
 
 # Read kdump config in well formated style
 kdump_read_conf()
@@ -102,8 +101,14 @@ get_fs_type_from_target()
 
 get_mntpoint_from_target()
 {
-	# --source is applied to ensure non-bind mount is returned
-	get_mount_info TARGET source "$1" -f
+	local _mntpoint
+	# get the first TARGET when SOURCE doesn't end with ].
+	# In most cases, a SOURCE ends with ] when fsroot or subvol exists.
+	_mntpoint=$(get_mount_info TARGET,SOURCE source "$1" | grep -v "\]$" | awk 'NR==1 { print $1 }')
+
+	# fallback to the old way when _mntpoint is empty.
+	[[ -n "$_mntpoint" ]] || _mntpoint=$(get_mount_info TARGET source "$1" -f )
+	echo $_mntpoint
 }
 
 is_ssh_dump_target()
@@ -150,9 +155,14 @@ is_nfs_dump_target()
 	return 1
 }
 
+fs_dump_target()
+{
+	kdump_get_conf_val "ext[234]\|xfs\|btrfs\|minix\|virtiofs"
+}
+
 is_fs_dump_target()
 {
-	[ -n "$(kdump_get_conf_val "ext[234]\|xfs\|btrfs\|minix\|virtiofs")" ]
+	[ -n "$(fs_dump_target)" ]
 }
 
 is_lvm2_thinp_device()
@@ -175,36 +185,4 @@ kdump_get_ip_route()
 kdump_get_ip_route_field()
 {
 	echo "$1" | sed -n -e "s/^.*\<$2\>\s\+\(\S\+\).*$/\1/p"
-}
-
-# $1: success/fail/clear
-# $2: status_file
-set_vmcore_creation_status()
-{
-	_status=$1
-	_status_file=$2
-	_dir=$(dirname "$_status_file")
-
-	[[ -d "$_dir" ]] || mkdir -p "$_dir"
-
-	_mnt_op=$(get_mount_info OPTIONS target "$_dir" -f)
-	case $_mnt_op in
-	ro*)
-		dinfo "remounting the vmcore status target in rw mode."
-		mount -o remount,rw "$(findmnt -n -o TARGET --target $_dir)"
-		;;
-	esac
-
-	case "$_status" in
-		success | fail)
-			dinfo "saving vmcore status file to $_status_file"
-			echo  "$_status $(date +%s)" > "$_status_file"
-			;;
-		clear)
-			rm -f "$_status_file"
-			;;
-		*)
-			return
-	esac
-	sync -f "$_dir"
 }
